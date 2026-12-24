@@ -1,0 +1,46 @@
+export type Role = "user" | "admin";
+
+export interface AuthUser {
+  sub: string;
+  name: string;
+  role: Role;
+  email?: string;
+  picture?: string;
+}
+
+export interface Question {
+  id: string;
+  category?: string;
+  text: string;
+  options: [string, string, string, string] | string[];
+  deadline: number;
+}
+
+export interface AnswerResult {
+  correct: boolean;
+  points: number;
+}
+
+export interface LeaderboardEntry {
+  name: string;
+  score: number;
+}
+
+export interface CacheStats {
+  hits: number;
+  misses: number;
+}
+
+export type CacheStatus = "HIT" | "MISS" | null;
+
+export interface NewQuestionPayload {
+  category?: string;
+  text: string;
+  options: [string, string, string, string];
+  answerIndex: number;
+}
+
+export interface CreatedQuestion extends NewQuestionPayload {
+  id: string;
+  category: string;
+}
