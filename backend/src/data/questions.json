@@ -1,0 +1,142 @@
+[
+  {
+    "id": "q1",
+    "category": "Web",
+    "text": "Which HTTP status code indicates that a resource was successfully created?",
+    "options": ["200 OK", "201 Created", "204 No Content", "301 Moved Permanently"],
+    "answerIndex": 1
+  },
+  {
+    "id": "q2",
+    "category": "Web",
+    "text": "Which HTTP header tells the browser which origins are allowed to read a response?",
+    "options": ["Content-Security-Policy", "Access-Control-Allow-Origin", "X-Frame-Options", "Strict-Transport-Security"],
+    "answerIndex": 1
+  },
+  {
+    "id": "q3",
+    "category": "Redis",
+    "text": "Which Redis data structure is used to store items ordered by a floating-point score?",
+    "options": ["List", "Hash", "Sorted Set", "HyperLogLog"],
+    "answerIndex": 2
+  },
+  {
+    "id": "q4",
+    "category": "Redis",
+    "text": "Which Redis command removes a key automatically after a specified number of seconds?",
+    "options": ["PERSIST", "EXPIRE", "RENAME", "WATCH"],
+    "answerIndex": 1
+  },
+  {
+    "id": "q5",
+    "category": "Redis",
+    "text": "What does the Redis command ZINCRBY do?",
+    "options": ["Deletes the highest scored member", "Increments a member's score in a sorted set", "Returns the length of a list", "Increments a string counter by 1"],
+    "answerIndex": 1
+  },
+  {
+    "id": "q6",
+    "category": "TypeScript",
+    "text": "Which TypeScript utility type constructs a type with all properties set to optional?",
+    "options": ["Required<T>", "Readonly<T>", "Partial<T>", "Pick<T, K>"],
+    "answerIndex": 2
+  },
+  {
+    "id": "q7",
+    "category": "TypeScript",
+    "text": "Which type represents a value whose type is not yet known and must be narrowed before use?",
+    "options": ["any", "unknown", "never", "void"],
+    "answerIndex": 1
+  },
+  {
+    "id": "q8",
+    "category": "JavaScript",
+    "text": "Which Array method returns a new array containing only elements that pass a test function?",
+    "options": ["map", "reduce", "filter", "forEach"],
+    "answerIndex": 2
+  },
+  {
+    "id": "q9",
+    "category": "JavaScript",
+    "text": "What is the result of typeof null in JavaScript?",
+    "options": ["null", "undefined", "object", "boolean"],
+    "answerIndex": 2
+  },
+  {
+    "id": "q10",
+    "category": "Security",
+    "text": "Which cookie attribute prevents client-side JavaScript from reading a cookie?",
+    "options": ["Secure", "SameSite", "HttpOnly", "Max-Age"],
+    "answerIndex": 2
+  },
+  {
+    "id": "q11",
+    "category": "Security",
+    "text": "What does CSRF stand for in web application security?",
+    "options": ["Cross-Site Request Forgery", "Client-Side Resource Filtering", "Common Script Runtime Fault", "Cross-Server Route Forwarding"],
+    "answerIndex": 0
+  },
+  {
+    "id": "q12",
+    "category": "Security",
+    "text": "Which part of a JSON Web Token contains the claims such as sub, name, and role?",
+    "options": ["Header", "Payload", "Signature", "Salt"],
+    "answerIndex": 1
+  },
+  {
+    "id": "q13",
+    "category": "Security",
+    "text": "Which HTTP status code means the client is authenticated but lacks permission for a route?",
+    "options": ["400 Bad Request", "401 Unauthorized", "403 Forbidden", "404 Not Found"],
+    "answerIndex": 2
+  },
+  {
+    "id": "q14",
+    "category": "Docker",
+    "text": "Which Docker Compose command starts services in the background?",
+    "options": ["docker compose up -d", "docker compose run --bg", "docker compose start --quiet", "docker compose build -d"],
+    "answerIndex": 0
+  },
+  {
+    "id": "q15",
+    "category": "Git",
+    "text": "Which Git command reapplies local commits on top of another base branch tip?",
+    "options": ["git revert", "git stash", "git rebase", "git bisect"],
+    "answerIndex": 2
+  },
+  {
+    "id": "q16",
+    "category": "Networking",
+    "text": "What is the default TCP port for Redis?",
+    "options": ["5432", "6379", "3306", "27017"],
+    "answerIndex": 1
+  },
+  {
+    "id": "q17",
+    "category": "Networking",
+    "text": "Which protocol runs beneath HTTP/1.1 and HTTP/2?",
+    "options": ["ICMP", "FTP", "TCP", "SMTP"],
+    "answerIndex": 2
+  },
+  {
+    "id": "q18",
+    "category": "Algorithms",
+    "text": "What is the average time complexity of a hash table lookup?",
+    "options": ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
+    "answerIndex": 0
+  },
+  {
+    "id": "q19",
+    "category": "React",
+    "text": "Which React hook lets you perform side effects such as fetching data after render?",
+    "options": ["useMemo", "useEffect", "useRef", "useReducer"],
+    "answerIndex": 1
+  },
+  {
+    "id": "q20",
+    "category": "Node.js",
+    "text": "Which Express method registers middleware that runs for every incoming HTTP method?",
+    "options": ["app.get", "app.post", "app.use", "app.allOnly"],
+    "answerIndex": 2
+  }
+]
