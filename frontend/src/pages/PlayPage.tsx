@@ -1,5 +1,5 @@
 import { ArrowRight, CheckCircle2, Clock, Flame, XCircle, Zap } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, fetchNextQuestion, submitAnswer } from "../api/client";
 import type { AnswerResult, Question } from "../types";
 
@@ -42,7 +42,12 @@ export function PlayPage() {
     }
   }, []);
 
+  // StrictMode runs effects twice in dev; without this guard the first question
+  // is fetched (and its cache hit/miss counted) twice, skipping straight to Q2.
+  const initialLoadStarted = useRef(false);
   useEffect(() => {
+    if (initialLoadStarted.current) return;
+    initialLoadStarted.current = true;
     void loadQuestion();
   }, [loadQuestion]);
 

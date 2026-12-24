@@ -61,6 +61,11 @@ body,
   margin: 0;
 }
 
+/* Reserve scrollbar space so the navbar doesn't jump between short and long pages. */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   background-color: var(--surface);
   color: var(--on-surface);
@@ -255,6 +260,12 @@ select {
   background: var(--warning-container);
   color: var(--on-warning-container);
   border-color: var(--warning);
+}
+
+/* Fixed width for "Cache: HIT" / "MISS" / "—" so the navbar doesn't shift when the status changes. */
+.cache-badge > span:first-child {
+  display: inline-block;
+  min-width: 11ch;
 }
 
 .cache-counts {
