@@ -1,6 +1,6 @@
 # Trivia Showdown
 
-[![CI](https://github.com/<OWNER>/<REPO>/actions/workflows/ci.yml/badge.svg)](https://github.com/<OWNER>/<REPO>/actions/workflows/ci.yml)
+[![CI](https://github.com/codeclashh/codeclash/actions/workflows/ci.yml/badge.svg)](https://github.com/codeclashh/codeclash/actions/workflows/ci.yml)
 
 Timed tech-trivia web app. React + TypeScript + Vite, Node + Express + TypeScript, Redis.
 
