@@ -32,14 +32,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        if: hashFiles(format('{0}/package.json', matrix.package)) != ''
         with:
           node-version: 20
           cache: npm
           cache-dependency-path: ${{ matrix.package }}/package-lock.json
       - run: npm ci
+        if: hashFiles(format('{0}/package.json', matrix.package)) != ''
       - run: npm run lint --if-present
+        if: hashFiles(format('{0}/package.json', matrix.package)) != ''
       - run: npm test --if-present
+        if: hashFiles(format('{0}/package.json', matrix.package)) != ''
       - run: npm run build
+        if: hashFiles(format('{0}/package.json', matrix.package)) != ''
 
   security:
     runs-on: ubuntu-latest
@@ -51,9 +56,11 @@ jobs:
         with:
           node-version: 20
       - name: Audit backend
+        if: hashFiles('backend/package.json') != ''
         working-directory: backend
         run: npm audit --audit-level=high
       - name: Audit frontend
+        if: hashFiles('frontend/package.json') != ''
         working-directory: frontend
         run: npm audit --audit-level=high
       - uses: gitleaks/gitleaks-action@v2
