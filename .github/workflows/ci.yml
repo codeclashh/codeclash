@@ -63,6 +63,9 @@ jobs:
         if: hashFiles('frontend/package.json') != ''
         working-directory: frontend
         run: npm audit --audit-level=high
-      - uses: gitleaks/gitleaks-action@v2
+      - name: Secret scan (gitleaks CLI)
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz gitleaks
+          ./gitleaks detect --source . --redact --verbose
