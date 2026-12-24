@@ -1,4 +1,4 @@
-// ASSUMED CONTRACT: backend/src/app.ts exports `app` (Express, no listen()).
+// Uses `app` exported from src/app.ts.
 // POST /api/admin/questions is admin-only.
 import { describe, it, expect, beforeAll } from "vitest";
 import request from "supertest";
@@ -9,7 +9,7 @@ beforeAll(async () => {
   app = (await import("../src/app")).app;
 });
 
-const body = { text: "2+2?", options: ["1", "2", "3", "4"], answer: 3 };
+const body = { text: "2+2?", options: ["1", "2", "3", "4"], answerIndex: 3 };
 
 describe("requireRole", () => {
   it("returns 401 without a token", async () => {
@@ -27,6 +27,6 @@ describe("requireRole", () => {
       .post("/api/admin/questions")
       .set("Authorization", bearer("admin"))
       .send(body);
-    expect([401, 403]).not.toContain(res.status);
+    expect(res.status).toBe(201);
   });
 });
