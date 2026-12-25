@@ -66,13 +66,14 @@ let poolCachedUntil = 0;
 let hits = 0;
 let misses = 0;
 const deadlines = new Map<string, number>();
+let lastPickId: string | null = null;
 
 const leaderboardMap = new Map<string, number>([
-  ["Maya Lin", 1420],
-  ["Devon Kapoor", 1365],
-  ["Sora Takahashi", 1290],
-  ["Jonas Meyer", 1045],
-  ["Nadia Petrov", 960],
+  ["Selamawit Tesfaye", 1420],
+  ["Dawit Haile", 1365],
+  ["Hiwot Alemu", 1290],
+  ["Yonas Girma", 1045],
+  ["Meron Kebede", 960],
 ]);
 
 let mockUser: AuthUser | null = null;
@@ -97,8 +98,8 @@ function createMockJwt(user: AuthUser): string {
 export function mockLogin(role: Role): { accessToken: string; user: AuthUser } {
   mockUser =
     role === "admin"
-      ? { sub: "mock-admin", name: "Maya Lin", role: "admin", email: "maya@example.com" }
-      : { sub: "mock-user", name: "Alex Rivera", role: "user", email: "alex@example.com" };
+      ? { sub: "mock-admin", name: "Selamawit Tesfaye", role: "admin", email: "selamawit@example.com" }
+      : { sub: "mock-user", name: "Abel Tadesse", role: "user", email: "abel@example.com" };
   if (!leaderboardMap.has(mockUser.name)) {
     leaderboardMap.set(mockUser.name, 1180);
   }
@@ -129,7 +130,11 @@ export async function mockFetchNextQuestion(): Promise<{
     cacheStatus = "MISS";
   }
 
-  const pick = mockPool[Math.floor(Math.random() * mockPool.length)];
+  // Never serve the same question twice in a row.
+  const candidates =
+    mockPool.length > 1 ? mockPool.filter((item) => item.id !== lastPickId) : mockPool;
+  const pick = candidates[Math.floor(Math.random() * candidates.length)];
+  lastPickId = pick.id;
   const deadline = now + QUESTION_WINDOW_MS;
   deadlines.set(pick.id, deadline);
 
@@ -164,7 +169,7 @@ export async function mockSubmitAnswer(
   const remainingMs = Math.max(0, Math.min(QUESTION_WINDOW_MS, deadline - now));
   const points = correct ? 100 + Math.round((remainingMs / QUESTION_WINDOW_MS) * 50) : 0;
 
-  const playerName = mockUser?.name ?? "Alex Rivera";
+  const playerName = mockUser?.name ?? "Abel Tadesse";
   leaderboardMap.set(playerName, (leaderboardMap.get(playerName) ?? 0) + points);
 
   return { correct, points };

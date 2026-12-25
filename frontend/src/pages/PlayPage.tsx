@@ -101,6 +101,31 @@ export function PlayPage() {
     }
   }
 
+  // Keyboard shortcuts: A-D / 1-4 pick an option, Enter loads the next question.
+  // A ref keeps the listener stable while the handler changes every render.
+  const keyHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
+  keyHandlerRef.current = (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement | null;
+    // Let focused controls (e.g. the Next button) handle Enter/Space natively.
+    if (target?.closest("button, a, input, textarea, select")) return;
+
+    const key = event.key.toLowerCase();
+    const choice = "abcd".indexOf(key);
+    const digit = ["1", "2", "3", "4"].indexOf(key);
+    const idx = choice !== -1 ? choice : digit;
+    if (idx !== -1 && question && idx < question.options.length) {
+      void handleChoose(idx);
+    } else if (key === "enter" && (result !== null || timeUp) && !loading) {
+      void loadQuestion();
+    }
+  };
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => keyHandlerRef.current(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+
   return (
     <main className="page-main">
       <div className="page-container">
@@ -257,8 +282,8 @@ export function PlayPage() {
               <div className="play-footer">
                 <span style={{ fontSize: 13, color: "var(--on-surface-muted)" }}>
                   {result !== null || timeUp
-                    ? "Ready for the next round?"
-                    : "Faster answers earn up to +50 bonus points."}
+                    ? "Ready for the next round? Press Enter."
+                    : "Faster answers earn up to +50 bonus points. Tip: press A–D to answer."}
                 </span>
 
                 <button
