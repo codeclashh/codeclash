@@ -19,10 +19,17 @@ const VALID_ISSUERS = new Set([
 
 const isProd = () => process.env.NODE_ENV === "production";
 
+// Frontend (Vercel) and backend (Render) are different sites in production,
+// so the refresh cookie must be SameSite=None; Secure or the browser will
+// not send it on the cross-site POST /auth/refresh and login will loop
+// back to /login.
+const isCrossSiteFrontend = () =>
+  isProd() || (process.env.FRONTEND_ORIGIN || "").startsWith("https://");
+
 const refreshCookieOptions = (): CookieOptions => ({
   httpOnly: true,
-  sameSite: "lax",
-  secure: isProd(),
+  sameSite: isCrossSiteFrontend() ? "none" : "lax",
+  secure: isCrossSiteFrontend(),
   path: "/auth",
   maxAge: 7 * 24 * 60 * 60 * 1000,
 });
@@ -36,7 +43,7 @@ const txCookieOptions = (): CookieOptions => ({
 });
 
 function getFrontendOrigin(): string {
-  return process.env.FRONTEND_ORIGIN || "http://localhost:5173";
+  return (process.env.FRONTEND_ORIGIN || "http://localhost:5173").replace(/\/$/, "");
 }
 
 function getCallbackUrl(req: Request): string {
