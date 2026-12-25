@@ -7,7 +7,7 @@ Timed tech-trivia web app. React + TypeScript + Vite, Node + Express + TypeScrip
 ## Run
 
 ```bash
-cp .env.example .env        # fill in GITHUB_CLIENT_ID/SECRET, JWT_SECRET, ADMIN_USERS, REDIS_URL
+cp .env.example .env        # fill in GOOGLE_CLIENT_ID/SECRET, JWT_SECRET, ADMIN_EMAILS, REDIS_URL
 docker compose up -d redis  # Redis on :6379
 (cd backend  && npm ci && npm run dev)   # http://localhost:4000
 (cd frontend && npm ci && npm run dev)   # http://localhost:5173
@@ -18,9 +18,9 @@ Full stack in Docker (once the Dockerfiles exist): `docker compose --profile ful
 Tests: `cd backend && npm test` (needs Redis running). Repo checks: `./scripts/check-repo.sh`.
 
 ## Architecture
-1. The React SPA (:5173) logs in through GitHub OAuth2 handled by the Express API (:4000).
+1. The React SPA (:5173) logs in through Google OAuth2 handled by the Express API (:4000).
 2. The API issues a 15-minute JWT access token (`sub`, `name`, `role`) plus a rotating refresh cookie.
-3. Roles are `user` and `admin` (admins listed in `ADMIN_USERS`); `requireRole` guards routes.
+3. Roles are `user` and `admin` (admins listed in `ADMIN_EMAILS`); `requireRole` guards routes.
 4. `GET /api/questions/next` is cached in Redis (60 s TTL), reporting `X-Cache: HIT|MISS` and `/api/cache-stats`.
 5. GitHub Actions builds, tests and scans every push; Dependabot keeps dependencies fresh.
 
@@ -40,9 +40,9 @@ gitleaks detect --source . --no-banner       # or: docker run --rm -v "$PWD:/rep
 ```
 
 ## 2-minute demo script
-1. (0:00) Open http://localhost:5173, click **Login with GitHub** as a normal user.
+1. (0:00) Open http://localhost:5173, click **Sign in with Google** as a normal user.
 2. (0:20) Start a question; answer before the countdown ends and show the points awarded and leaderboard.
 3. (0:50) Open DevTools > Network on `/api/questions/next`: first call `X-Cache: MISS`, reload, `X-Cache: HIT`; show `/api/cache-stats`.
 4. (1:10) Visit `/admin` as the user: blocked (403 / redirect).
-5. (1:25) Log out, log in as an admin (listed in `ADMIN_USERS`), add a question via the admin page.
+5. (1:25) Log out, log in as an admin (listed in `ADMIN_EMAILS`), add a question via the admin page.
 6. (1:45) Open the GitHub **Actions** tab: show the green CI run (build-test + security).
