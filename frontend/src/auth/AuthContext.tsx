@@ -122,6 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginAsMock = useCallback(
     (role: Role) => {
+      if (!USE_MOCK) return;
       const session = mockLogin(role);
       applyToken(session.accessToken);
     },
