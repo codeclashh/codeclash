@@ -50,3 +50,9 @@ gitleaks detect --source . --no-banner       # or: docker run --rm -v "$PWD:/rep
 ### Teacher quiz builder
 
 Use Node.js 24 for the backend. Sign in and open **My quizzes** to create, edit, save, and preview an ordered draft. Each account has its own library. SQLite stores drafts in `storage/quizzes.sqlite` relative to the backend working directory. Set `QUIZ_DB_PATH` to override it. Docker Compose mounts a named volume for this data. Development mock mode stores drafts in the current browser per mock account.
+
+### AI drafting and publishing
+
+Set `QUIZ_AI_API_KEY` in the backend environment (or `backend/.env` for local development), then restart the API. The default provider is OpenAI with `gpt-4o-mini`. Override `QUIZ_AI_MODEL` and `QUIZ_AI_ENDPOINT` for a compatible chat-completions endpoint supporting JSON mode. Run the frontend with mock mode off for generation.
+
+Open **My quizzes → New quiz → Generate from lesson notes**. Paste notes, choose the audience and request 1–10 questions. Generation appends editable questions. Each includes a suggested key, explanation and a supporting quote checked against the input. Regeneration replaces one question using the current notes, or its saved excerpt after reopening. Full lesson notes are sent to the provider and stay out of the quiz database. **Publish quiz** saves the reviewed version in the teacher’s private library. **Save draft** returns it to draft status.
