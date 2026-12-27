@@ -34,6 +34,8 @@ export interface CacheStats {
 export type CacheStatus = "HIT" | "MISS" | null;
 
 export interface NewQuestionPayload {
+  explanation?: string;
+  excerpt?: string;
   category?: string;
   text: string;
   options: [string, string, string, string];
@@ -46,17 +48,18 @@ export interface CreatedQuestion extends NewQuestionPayload {
 }
 
 export interface QuizDraft {
+  status?: "draft" | "published";
   title: string;
   questions: NewQuestionPayload[];
 }
 export interface SavedQuiz extends QuizDraft {
   id: string;
   revision: number;
-  status: "draft";
+  status: "draft" | "published";
 }
 export interface QuizSummary {
   id: string;
   title: string;
   questionCount: number;
-  status: "draft";
+  status: "draft" | "published";
 }

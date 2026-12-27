@@ -315,11 +315,19 @@ export async function saveQuiz(draft: QuizDraft, id?: string, revision?: number)
     const { key, quizzes } = mockLibrary();
     const previous = quizzes.find(q => q.id === id);
     if (id && (!previous || previous.revision !== revision)) throw new Error("Reopen the latest draft before saving.");
-    const quiz: SavedQuiz = { ...draft, status: "draft", id: id || crypto.randomUUID(), revision: (revision || 0) + 1 };
+    const quiz: SavedQuiz = { ...draft, status: draft.status || "draft", id: id || crypto.randomUUID(), revision: (revision || 0) + 1 };
     localStorage.setItem(key, JSON.stringify([quiz, ...quizzes.filter(q => q.id !== id)]));
     return quiz;
   }
   return quizRequest(id ? "/" + encodeURIComponent(id) : "", {
     method: id ? "PUT" : "POST", body: JSON.stringify({ ...draft, revision }),
   });
+}
+
+export async function generateQuestions(notes: string, level: string, count: number, replace?: string): Promise<NewQuestionPayload[]> {
+  if (USE_MOCK) throw new Error("AI generation requires the connected backend. Start the frontend with VITE_USE_MOCK=false.");
+  const result = await quizRequest<{ questions: NewQuestionPayload[] }>("/generate", {
+    method: "POST", body: JSON.stringify({ notes, level, count, replace }),
+  });
+  return result.questions;
 }
