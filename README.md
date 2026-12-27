@@ -46,3 +46,7 @@ gitleaks detect --source . --no-banner       # or: docker run --rm -v "$PWD:/rep
 4. (1:10) Visit `/admin` as the user: blocked (403 / redirect).
 5. (1:25) Log out, log in as an admin (listed in `ADMIN_EMAILS`), add a question via the admin page.
 6. (1:45) Open the GitHub **Actions** tab: show the green CI run (build-test + security).
+
+### Teacher quiz builder
+
+Use Node.js 24 for the backend. Sign in and open **My quizzes** to create, edit, save, and preview an ordered draft. Each account has its own library. SQLite stores drafts in `storage/quizzes.sqlite` relative to the backend working directory. Set `QUIZ_DB_PATH` to override it. Docker Compose mounts a named volume for this data. Development mock mode stores drafts in the current browser per mock account.
