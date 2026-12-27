@@ -1,3 +1,4 @@
+import { roomsRouter } from "./rooms";
 import { quizzesRouter } from "./quizzes";
 import { Router } from "express";
 import { answerRouter } from "./answer";
@@ -12,3 +13,4 @@ apiRouter.use(answerRouter);
 apiRouter.use(leaderboardRouter);
 apiRouter.use(cacheStatsRouter);
 apiRouter.use(quizzesRouter);
+apiRouter.use(roomsRouter);

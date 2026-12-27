@@ -1,27 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { database } from "../database";
 import { generationRouter } from "./quizGeneration";
 import { Router } from "express";
 import { requireAuth } from "../middleware";
-
-let connection: DatabaseSync | undefined;
-function database() {
-  if (connection) return connection;
-  const path = process.env.QUIZ_DB_PATH || "storage/quizzes.sqlite";
-  mkdirSync(dirname(path), { recursive: true });
-  const db = new DatabaseSync(path);
-  db.exec(`CREATE TABLE IF NOT EXISTS quizzes (
-    id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL,
-    questions TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1
-  ); CREATE INDEX IF NOT EXISTS quizzes_owner ON quizzes(owner)`);
-  if (!db.prepare("PRAGMA table_info(quizzes)").all().some(column => column.name === "status")) {
-    db.exec("ALTER TABLE quizzes ADD COLUMN status TEXT NOT NULL DEFAULT 'draft'");
-  }
-  connection = db;
-  return db;
-}
 
 function nonempty(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;

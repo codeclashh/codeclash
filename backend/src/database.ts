@@ -1,0 +1,33 @@
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+let connection: DatabaseSync | undefined;
+export function database() {
+  if (connection) return connection;
+  const path = process.env.QUIZ_DB_PATH || "storage/quizzes.sqlite";
+  mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  db.exec(`CREATE TABLE IF NOT EXISTS quizzes (
+    id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL,
+    questions TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1
+  ); CREATE INDEX IF NOT EXISTS quizzes_owner ON quizzes(owner)`);
+  if (!db.prepare("PRAGMA table_info(quizzes)").all().some(column => column.name === "status")) {
+    db.exec("ALTER TABLE quizzes ADD COLUMN status TEXT NOT NULL DEFAULT 'draft'");
+  }
+  db.exec(`CREATE TABLE IF NOT EXISTS rooms (
+    code TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL, questions TEXT NOT NULL,
+    round INTEGER NOT NULL DEFAULT -1, deadline INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS room_players (
+    id TEXT PRIMARY KEY, code TEXT NOT NULL REFERENCES rooms(code), nickname TEXT NOT NULL,
+    token TEXT NOT NULL UNIQUE
+  );
+  CREATE INDEX IF NOT EXISTS room_players_code ON room_players(code);
+  CREATE TABLE IF NOT EXISTS room_answers (
+    player TEXT NOT NULL REFERENCES room_players(id), round INTEGER NOT NULL,
+    choice INTEGER NOT NULL, points INTEGER NOT NULL, PRIMARY KEY(player, round)
+  )`);
+  connection = db;
+  return db;
+}
