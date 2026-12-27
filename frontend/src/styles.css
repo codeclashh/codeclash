@@ -1092,3 +1092,10 @@ select {
     font-size: 11px;
   }
 }
+
+.quiz-stack { display: grid; gap: 1.25rem; }
+.quiz-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
+.quiz-bar, .quiz-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.quiz-bar { justify-content: space-between; }
+.quiz-link { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.quiz-link:hover strong { text-decoration: underline; }

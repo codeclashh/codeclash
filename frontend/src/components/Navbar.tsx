@@ -42,6 +42,7 @@ export function Navbar() {
           >
             Leaderboard
           </NavLink>
+          <NavLink to="/quizzes" className="nav-link">My quizzes</NavLink>
           {user?.role === "admin" && (
             <NavLink
               to="/admin"
@@ -105,6 +106,7 @@ export function Navbar() {
         >
           Leaderboard
         </NavLink>
+          <NavLink to="/quizzes" className="nav-link">My quizzes</NavLink>
         {user?.role === "admin" && (
           <NavLink
             to="/admin"

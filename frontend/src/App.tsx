@@ -1,3 +1,4 @@
+import { QuizLibrary, QuizEditorRoute } from "./pages/QuizzesPage";
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import { AdminRoute } from "./components/AdminRoute";
@@ -33,6 +34,8 @@ export function App() {
               }
             >
               <Route path="/" element={<Navigate to="/play" replace />} />
+              <Route path="/quizzes" element={<QuizLibrary />} />
+              <Route path="/quizzes/:id" element={<QuizEditorRoute />} />
               <Route path="/play" element={<PlayPage />} />
               <Route path="/leaderboard" element={<LeaderboardPage />} />
               <Route
