@@ -44,3 +44,19 @@ export interface CreatedQuestion extends NewQuestionPayload {
   id: string;
   category: string;
 }
+
+export interface QuizDraft {
+  title: string;
+  questions: NewQuestionPayload[];
+}
+export interface SavedQuiz extends QuizDraft {
+  id: string;
+  revision: number;
+  status: "draft";
+}
+export interface QuizSummary {
+  id: string;
+  title: string;
+  questionCount: number;
+  status: "draft";
+}

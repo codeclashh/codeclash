@@ -1,3 +1,4 @@
+import type { QuizDraft, QuizSummary, SavedQuiz } from "../types";
 import type {
   AnswerResult,
   AuthUser,
@@ -279,4 +280,46 @@ export async function fetchCacheStats(): Promise<CacheStats> {
     throw new ApiError(res.status, await parseErrorMessage(res));
   }
   return (await res.json()) as CacheStats;
+}
+
+async function quizRequest<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await apiFetch("/api/quizzes" + path, options);
+  if (!response.ok) throw new ApiError(response.status, await parseErrorMessage(response));
+  return response.json();
+}
+
+function mockLibrary() {
+  const user = mockRefresh()?.user;
+  if (!user) throw new Error("Sign in to access quizzes.");
+  const key = "codeclash.quizzes." + user.sub;
+  const quizzes: SavedQuiz[] = JSON.parse(localStorage.getItem(key) || "[]");
+  return { key, quizzes };
+}
+
+export async function listQuizzes(): Promise<QuizSummary[]> {
+  if (USE_MOCK) return mockLibrary().quizzes.map(q => ({ ...q, questionCount: q.questions.length }));
+  return quizRequest("");
+}
+
+export async function loadQuiz(id: string): Promise<SavedQuiz> {
+  if (USE_MOCK) {
+    const quiz = mockLibrary().quizzes.find(q => q.id === id);
+    if (!quiz) throw new Error("Quiz not found");
+    return quiz;
+  }
+  return quizRequest("/" + encodeURIComponent(id));
+}
+
+export async function saveQuiz(draft: QuizDraft, id?: string, revision?: number): Promise<{ id: string; revision: number }> {
+  if (USE_MOCK) {
+    const { key, quizzes } = mockLibrary();
+    const previous = quizzes.find(q => q.id === id);
+    if (id && (!previous || previous.revision !== revision)) throw new Error("Reopen the latest draft before saving.");
+    const quiz: SavedQuiz = { ...draft, status: "draft", id: id || crypto.randomUUID(), revision: (revision || 0) + 1 };
+    localStorage.setItem(key, JSON.stringify([quiz, ...quizzes.filter(q => q.id !== id)]));
+    return quiz;
+  }
+  return quizRequest(id ? "/" + encodeURIComponent(id) : "", {
+    method: id ? "PUT" : "POST", body: JSON.stringify({ ...draft, revision }),
+  });
 }
