@@ -62,3 +62,9 @@ Open **My quizzes → New quiz → Generate from lesson notes**. Paste notes, ch
 With the backend connected, open **My quizzes** and choose **Host live** on a published quiz. Give students the six-digit code or the student join link. They can open **Join a live quiz** on the sign-in page and enter a nickname without creating an account. Joining closes when the host selects **Start game**.
 
 The host advances each question and finishes the game. Each round has a 15-second server deadline. A correct answer earns 100 points plus up to 50 for speed. Each player can score once per round. The lobby and scoreboard update by polling. Refreshing the same tab resumes the player's session. Rooms keep a snapshot of the quiz and store answers and scores in the existing SQLite database.
+
+### Reports and independent practice
+
+After a live game, select **View game report**, or return to **My quizzes → Reports**. The host can see each learner’s submitted choices, how often each option was selected, and how many answers were missing.
+
+Select **Assign practice** on a published quiz and share the student link from its report. Students enter a nickname and answer at their own pace. Refreshing the same tab resumes the attempt. Teachers can reopen the report to see progress. Each assignment keeps a snapshot: edit and publish the source quiz, then assign it again to share the updated questions. Existing links and results keep their original questions.
