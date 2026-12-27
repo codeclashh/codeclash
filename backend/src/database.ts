@@ -28,6 +28,13 @@ export function database() {
     player TEXT NOT NULL REFERENCES room_players(id), round INTEGER NOT NULL,
     choice INTEGER NOT NULL, points INTEGER NOT NULL, PRIMARY KEY(player, round)
   )`);
+  const roomColumns = db.prepare("PRAGMA table_info(rooms)").all();
+  if (!roomColumns.some(c => c.name === "mode")) {
+    db.exec("ALTER TABLE rooms ADD COLUMN mode TEXT NOT NULL DEFAULT 'live'");
+  }
+  if (!roomColumns.some(c => c.name === "quiz_id")) {
+    db.exec("ALTER TABLE rooms ADD COLUMN quiz_id TEXT");
+  }
   connection = db;
   return db;
 }

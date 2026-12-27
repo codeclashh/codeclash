@@ -56,4 +56,9 @@ it("isolates rooms and players, snapshots questions, and scores each round once 
   expect(finished.body.round).toBe(2);
   await answer(first, bob, 2, 0).expect(409);
   await advance(first, 2).expect(409);
+  const report = await api.get(base + first + "/report").set("Authorization", owner).expect(200);
+  expect(report.body.questions[0]).toMatchObject({ counts: [1, 0, 0, 0], unanswered: 1 });
+  expect(report.body.players).toHaveLength(2);
+  expect(report.body.quizId).toBe(saved.body.id);
+  await api.get(base + second + "/report").set("Authorization", owner).expect(409);
 });

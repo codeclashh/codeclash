@@ -8,7 +8,7 @@ export const roomsRouter = Router();
 
 interface RoundQuestion { text: string; options: string[]; answerIndex: number }
 function readRoom(code: string) {
-  const row = database().prepare("SELECT * FROM rooms WHERE code = ?").get(code);
+  const row = database().prepare("SELECT * FROM rooms WHERE code = ? AND mode = 'live'").get(code);
   if (!row) return undefined;
   return {
     code, owner: String(row.owner), title: String(row.title), round: Number(row.round),
@@ -36,10 +36,10 @@ roomsRouter.post("/rooms", requireAuth, (req, res) => {
   const quiz = database().prepare("SELECT title, questions FROM quizzes WHERE id = ? AND owner = ? AND status = 'published'")
     .get(req.body.quizId, req.user!.sub);
   if (!quiz) { res.status(404).json({ error: "Choose one of your published quizzes." }); return; }
-  const insert = database().prepare("INSERT INTO rooms(code, owner, title, questions) VALUES (?, ?, ?, ?) ON CONFLICT(code) DO NOTHING");
+  const insert = database().prepare("INSERT INTO rooms(code, owner, title, questions, quiz_id) VALUES (?, ?, ?, ?, ?) ON CONFLICT(code) DO NOTHING");
   for (let attempt = 0; attempt < 10; attempt++) {
     const code = String(randomInt(100000, 1000000));
-    if (insert.run(code, req.user!.sub, quiz.title, quiz.questions).changes) {
+    if (insert.run(code, req.user!.sub, quiz.title, quiz.questions, req.body.quizId).changes) {
       res.status(201).json({ code });
       return;
     }
@@ -55,7 +55,7 @@ roomsRouter.post("/rooms/:code/join", (req, res) => {
   const code = String(req.params.code);
   const token = randomUUID();
   const result = database().prepare(`INSERT INTO room_players (id, code, nickname, token)
-    SELECT ?, code, ?, ? FROM rooms WHERE code = ? AND round = -1`).run(randomUUID(), nickname.trim(), token, code);
+    SELECT ?, code, ?, ? FROM rooms WHERE code = ? AND round = -1 AND mode = 'live'`).run(randomUUID(), nickname.trim(), token, code);
   if (!result.changes) { res.status(404).json({ error: "No open lobby for this code." }); return; }
   res.status(201).json({ token });
 });
@@ -87,8 +87,9 @@ function participant(req: Request, res: Response) {
   const code = String(req.params.code);
   const player = database().prepare("SELECT id FROM room_players WHERE code = ? AND token = ?")
     .get(code, req.header("X-Player-Token") || "");
-  if (!player) { res.status(403).json({ error: "Join this room to play." }); return; }
-  return { room: readRoom(code)!, player: String(player.id) };
+  const room = readRoom(code);
+  if (!room || !player) { res.status(403).json({ error: "Join this room to play." }); return; }
+  return { room, player: String(player.id) };
 }
 roomsRouter.get("/rooms/:code/player", (req, res) => {
   const session = participant(req, res);

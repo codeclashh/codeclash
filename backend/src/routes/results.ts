@@ -1,0 +1,107 @@
+import { randomUUID } from "node:crypto";
+import { Router, type Request, type Response } from "express";
+import { database } from "../database";
+import { requireAuth } from "../middleware";
+
+export const resultsRouter = Router();
+interface Question { text: string; options: string[]; answerIndex: number }
+
+resultsRouter.get("/rooms/reports", requireAuth, (req, res) => {
+  res.json(database().prepare(`SELECT code, title, mode FROM rooms WHERE owner = ?
+    AND (mode = 'practice' OR round >= json_array_length(questions)) ORDER BY rowid DESC`).all(req.user!.sub));
+});
+
+resultsRouter.get("/rooms/:code/report", requireAuth, (req, res) => {
+  const code = String(req.params.code);
+  const db = database();
+  const room = db.prepare("SELECT * FROM rooms WHERE code = ? AND owner = ?").get(code, req.user!.sub);
+  if (!room) { res.status(404).json({ error: "Report not found." }); return; }
+  const questions: Question[] = JSON.parse(String(room.questions));
+  if (room.mode === "live" && Number(room.round) < questions.length) {
+    res.status(409).json({ error: "Finish the game to view its report." }); return;
+  }
+  const players = db.prepare("SELECT id, nickname FROM room_players WHERE code = ? ORDER BY rowid").all(code);
+  const answers = db.prepare(`SELECT a.player, a.round, a.choice FROM room_answers a
+    JOIN room_players p ON p.id = a.player WHERE p.code = ?`).all(code);
+  const counts = questions.map(q => q.options.map(() => 0));
+  const byPlayer = new Map(players.map(p => [p.id, Array<number | null>(questions.length).fill(null)]));
+  for (const a of answers) {
+    counts[Number(a.round)][Number(a.choice)]++;
+    byPlayer.get(a.player)![Number(a.round)] = Number(a.choice);
+  }
+  res.json({
+    title: room.title, mode: room.mode, quizId: room.quiz_id,
+    questions: questions.map((q, i) => ({
+      text: q.text, options: q.options, answerIndex: q.answerIndex, counts: counts[i],
+      unanswered: players.length - counts[i].reduce((sum, n) => sum + n, 0),
+    })),
+    players: players.map(p => ({ ...p, choices: byPlayer.get(p.id) })),
+  });
+});
+
+resultsRouter.post("/rooms/practice", requireAuth, (req, res) => {
+  if (typeof req.body?.quizId !== "string") { res.status(400).json({ error: "Choose a quiz." }); return; }
+  const code = randomUUID();
+  const result = database().prepare(`INSERT INTO rooms(code, quiz_id, owner, title, questions, mode)
+    SELECT ?, id, owner, title, questions, 'practice' FROM quizzes WHERE id = ? AND owner = ? AND status = 'published'`)
+    .run(code, req.body.quizId, req.user!.sub);
+  if (!result.changes) { res.status(404).json({ error: "Choose one of your published quizzes." }); return; }
+  res.status(201).json({ code });
+});
+
+function assignment(req: Request, res: Response) {
+  const code = String(req.params.code);
+  const row = database().prepare("SELECT title, questions FROM rooms WHERE code = ? AND mode = 'practice'").get(code);
+  if (!row) { res.status(404).json({ error: "Practice assignment not found." }); return; }
+  return { code, title: String(row.title), questions: JSON.parse(String(row.questions)) as Question[] };
+}
+type Assignment = NonNullable<ReturnType<typeof assignment>>;
+function progress(task: Assignment, player: string) {
+  const result = database().prepare("SELECT COUNT(*) AS round, COALESCE(SUM(points),0) AS correct FROM room_answers WHERE player = ?").get(player)!;
+  const round = Number(result.round);
+  const q = task.questions[round];
+  return { title: task.title, total: task.questions.length, round, correct: Number(result.correct),
+    question: q ? { text: q.text, options: q.options } : null };
+}
+
+resultsRouter.post("/rooms/practice/:code/start", (req, res) => {
+  const task = assignment(req, res);
+  if (!task) return;
+  const name = req.body?.nickname;
+  if (typeof name !== "string" || !name.trim() || name.trim().length > 32) {
+    res.status(400).json({ error: "Enter a nickname of 1–32 characters." }); return;
+  }
+  const token = randomUUID();
+  database().prepare("INSERT INTO room_players(id, code, nickname, token) VALUES (?, ?, ?, ?)")
+    .run(randomUUID(), task.code, name.trim(), token);
+  res.status(201).json({ token });
+});
+
+resultsRouter.get("/rooms/practice/:code", (req, res) => {
+  const task = assignment(req, res);
+  if (!task) return;
+  const token = req.header("X-Player-Token");
+  if (!token) { res.json({ title: task.title, total: task.questions.length }); return; }
+  const player = database().prepare("SELECT id FROM room_players WHERE code = ? AND token = ?").get(task.code, token);
+  if (!player) { res.status(403).json({ error: "Practice session not found." }); return; }
+  res.json(progress(task, String(player.id)));
+});
+
+resultsRouter.post("/rooms/practice/:code/answer", (req, res) => {
+  const task = assignment(req, res);
+  if (!task) return;
+  const player = database().prepare("SELECT id FROM room_players WHERE code = ? AND token = ?")
+    .get(task.code, req.header("X-Player-Token") || "");
+  if (!player) { res.status(403).json({ error: "Start this assignment first." }); return; }
+  const { round, choice } = req.body ?? {};
+  if (!Number.isInteger(round) || round < 0 || round >= task.questions.length ||
+      !Number.isInteger(choice) || choice < 0 || choice > 3) {
+    res.status(400).json({ error: "Invalid question or answer." }); return;
+  }
+  const correct = task.questions[round].answerIndex === choice;
+  const saved = database().prepare(`INSERT INTO room_answers(player, round, choice, points)
+    SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM room_answers WHERE player = ?) = ?
+    ON CONFLICT(player, round) DO NOTHING`).run(player.id, round, choice, Number(correct), player.id, round);
+  if (!saved.changes) { res.status(409).json({ error: "This attempt has advanced. Refresh to resume." }); return; }
+  res.json(progress(task, String(player.id)));
+});
