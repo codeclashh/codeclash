@@ -331,3 +331,26 @@ export async function generateQuestions(notes: string, level: string, count: num
   });
   return result.questions;
 }
+
+export interface LiveRoom {
+  code: string;
+  title: string;
+  round: number;
+  total: number;
+  deadline: number;
+  serverTime: number;
+  players: { id: string; nickname: string; score: number }[];
+  playerId?: string;
+  question: { text: string; options: string[] } | null;
+  answer: { choice: number; points: number } | null;
+}
+export async function roomRequest<T>(path: string, body?: object, playerToken?: string): Promise<T> {
+  if (USE_MOCK) throw new Error("Live rooms require the connected backend. Start the frontend with VITE_USE_MOCK=false.");
+  const response = await apiFetch("/api/rooms" + path, {
+    method: body ? "POST" : "GET",
+    headers: playerToken ? { "X-Player-Token": playerToken } : {},
+    body: body && JSON.stringify(body),
+  });
+  if (!response.ok) throw new ApiError(response.status, await parseErrorMessage(response));
+  return response.json();
+}

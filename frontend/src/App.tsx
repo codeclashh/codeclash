@@ -1,3 +1,4 @@
+import { JoinRoom, LiveRoomPage } from "./pages/LiveRoomPage";
 import { QuizLibrary, QuizEditorRoute } from "./pages/QuizzesPage";
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
@@ -25,6 +26,8 @@ export function App() {
       <CacheProvider>
         <BrowserRouter>
           <Routes>
+            <Route path="/join" element={<JoinRoom />} />
+            <Route path="/rooms/:code" element={<LiveRoomPage host={false} />} />
             <Route path="/login" element={<LoginPage />} />
             <Route
               element={
@@ -34,6 +37,7 @@ export function App() {
               }
             >
               <Route path="/" element={<Navigate to="/play" replace />} />
+              <Route path="/host/:code" element={<LiveRoomPage host />} />
               <Route path="/quizzes" element={<QuizLibrary />} />
               <Route path="/quizzes/:id" element={<QuizEditorRoute />} />
               <Route path="/play" element={<PlayPage />} />

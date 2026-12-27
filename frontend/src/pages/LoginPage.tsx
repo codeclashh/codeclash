@@ -1,5 +1,5 @@
 import { Zap } from "lucide-react";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { API_BASE_URL, USE_MOCK } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 
@@ -101,6 +101,7 @@ export function LoginPage() {
             <span>Sign in with Google</span>
           </a>
 
+          <Link to="/join" className="btn btn-secondary btn-block">Join a live quiz</Link>
           <p className="login-note">We only read your verified Google profile.</p>
 
           {USE_MOCK && (

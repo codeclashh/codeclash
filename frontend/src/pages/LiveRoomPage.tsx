@@ -1,0 +1,113 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { roomRequest, type LiveRoom } from "../api/client";
+
+const storageKey = (code: string) => "quiz.room." + code;
+const message = (e: unknown) => e instanceof Error ? e.message : "Room request failed.";
+
+export function JoinRoom() {
+  const [params] = useSearchParams();
+  const [code, setCode] = useState(params.get("code") || "");
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  async function join(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      if (!sessionStorage.getItem(storageKey(code))) {
+        const { token } = await roomRequest<{ token: string }>("/" + code + "/join", { nickname: name.trim() });
+        sessionStorage.setItem(storageKey(code), token);
+      }
+      navigate("/rooms/" + code);
+    } catch (e) { setError(message(e)); }
+    finally { setBusy(false); }
+  }
+  return <main className="page-main"><form className="page-container card quiz-stack" onSubmit={join}>
+    <h1 className="page-title">Join a live quiz</h1>
+    <label className="field">Room code<input className="input" required inputMode="numeric" pattern="[0-9]{6}"
+      maxLength={6} value={code} onChange={e => setCode(e.target.value)} /></label>
+    <label className="field">Nickname<input className="input" required maxLength={32} value={name}
+      onChange={e => setName(e.target.value)} /></label>
+    {error && <p role="alert">{error}</p>}
+    <button className="btn btn-primary" disabled={busy}>Join room</button>
+  </form></main>;
+}
+
+export function LiveRoomPage({ host }: { host: boolean }) {
+  const { code = "" } = useParams();
+  return <RoomScreen key={code + host} code={code} host={host} />;
+}
+
+function RoomScreen({ code, host }: { code: string; host: boolean }) {
+  const [room, setRoom] = useState<LiveRoom>();
+  const [error, setError] = useState("");
+  const [pollError, setPollError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const token = host ? undefined : sessionStorage.getItem(storageKey(code)) || undefined;
+  const path = "/" + code;
+  const joinPath = "/join?code=" + encodeURIComponent(code);
+  function apply(next: LiveRoom) {
+    setRoom(old => old && (old.round > next.round || old.serverTime > next.serverTime) ? old : next);
+  }
+  useEffect(() => {
+    if (!host && !token) return;
+    let active = true;
+    let timer: number;
+    async function poll() {
+      try {
+        const next = await roomRequest<LiveRoom>(path + (host ? "/host" : "/player"), undefined, token);
+        if (!active) return;
+        apply(next);
+        setPollError("");
+        if (next.round >= next.total) return;
+      } catch (e) { if (active) setPollError(message(e)); }
+      if (active) timer = window.setTimeout(poll, 800);
+    }
+    void poll();
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [host, path, token]);
+
+  async function act(choice?: number) {
+    if (!room) return;
+    setBusy(true);
+    setError("");
+    try {
+      const next = await roomRequest<LiveRoom>(path + (host ? "/advance" : "/answer"), { round: room.round, choice }, token);
+      apply(next);
+    } catch (e) { setError(message(e)); }
+    finally { setBusy(false); }
+  }
+  const seconds = room ? Math.max(0, Math.ceil((room.deadline - room.serverTime) / 1000)) : 0;
+  const finished = room && room.round >= room.total;
+  return <main className="page-main"><div className="page-container quiz-stack">
+    <h1 className="page-title">{room?.title || "Live quiz"}</h1>
+    {(error || pollError) && <p className="banner banner-error" role="alert">{error || pollError}</p>}
+    {!host && !token ? <Link to={joinPath}>Join this room</Link> : !room && !pollError && <p>Connecting…</p>}
+    {room && <>
+      <div className="card quiz-bar"><strong>Room code {code}</strong>
+        {host && room.round < 0 && <a href={joinPath} target="_blank" rel="noreferrer">Student join link</a>}</div>
+      <section className="card quiz-stack">
+        {room.round < 0 ? <h2>{host ? "Waiting for players" : "Waiting for the host to start"}</h2> :
+          finished ? <h2>Game complete</h2> : room.question && <>
+            <div className="quiz-bar"><strong>Question {room.round + 1} of {room.total}</strong>
+              <span>{seconds ? seconds + " seconds left" : "Time is up"}</span></div>
+            <h2 className="question-text">{room.question.text}</h2>
+            <div className="options-grid">{room.question.options.map((option, i) =>
+              <button className="option-btn" key={i} disabled={host || busy || !!room.answer || !seconds}
+                onClick={() => void act(i)}>{room.answer?.choice === i ? "Your choice · " : ""}{option}</button>)}</div>
+            {room.answer && <p role="status">Answer recorded · {room.answer.points} points</p>}
+          </>}
+        {host && !finished && <button className="btn btn-primary" disabled={busy || !room.players.length} onClick={() => void act()}>
+          {room.round < 0 ? "Start game" : room.round + 1 === room.total ? "Finish game" : "Next question"}</button>}
+      </section>
+      <section className="card quiz-stack"><h2>{room.round < 0 ? "Players" : "Room scoreboard"}</h2>
+        {!room.players.length && <p>No players yet.</p>}
+        <ol>{room.players.map(p => <li key={p.id}>{p.nickname}{room.playerId === p.id && " (you)"} · {p.score} points</li>)}</ol>
+      </section>
+      {finished && <Link to={host ? "/quizzes" : "/join"}>{host ? "My quizzes" : "Join another quiz"}</Link>}
+    </>}
+  </div></main>;
+}

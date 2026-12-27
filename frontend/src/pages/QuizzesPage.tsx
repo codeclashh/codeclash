@@ -1,12 +1,23 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { generateQuestions, listQuizzes, loadQuiz, saveQuiz } from "../api/client";
+import { generateQuestions, roomRequest, listQuizzes, loadQuiz, saveQuiz } from "../api/client";
 import type { NewQuestionPayload, QuizDraft, QuizSummary } from "../types";
 
 const blankQuestion = (): NewQuestionPayload => ({ text: "", options: ["", "", "", ""], answerIndex: 0 });
 const message = (error: unknown) => error instanceof Error ? error.message : "Something went wrong.";
 
 export function QuizLibrary() {
+  const navigate = useNavigate();
+  const [hosting, setHosting] = useState(false);
+  async function host(quizId: string) {
+    setHosting(true);
+    setError("");
+    try {
+      const { code } = await roomRequest<{ code: string }>("", { quizId });
+      navigate("/host/" + code);
+    } catch (e) { setError(message(e)); }
+    finally { setHosting(false); }
+  }
   const [rows, setRows] = useState<QuizSummary[]>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -20,9 +31,10 @@ export function QuizLibrary() {
     {error && <p role="alert">{error}</p>}
     {!error && !rows && <p>Loading quizzes…</p>}
     {rows?.length === 0 && <p className="card">Create your first quiz to start adding questions.</p>}
-    {rows?.map(row => <Link className="card quiz-bar quiz-link" key={row.id} to={"/quizzes/" + row.id}>
-      <strong>{row.title}</strong><span>{row.status === "published" ? "Published" : "Draft"} · {row.questionCount} questions</span>
-    </Link>)}
+    {rows?.map(row => <article className="card quiz-bar" key={row.id}>
+      <Link className="quiz-link" to={"/quizzes/" + row.id}><strong>{row.title}</strong></Link><span>{row.status === "published" ? "Published" : "Draft"} · {row.questionCount} questions</span>
+      {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => void host(row.id)}>Host live</button>}
+    </article>)}
   </div></main>;
 }
 
