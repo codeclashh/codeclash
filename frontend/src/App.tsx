@@ -1,3 +1,4 @@
+import { ReportsPage, ReportPage, PracticePage } from "./pages/ResultsPage";
 import { JoinRoom, LiveRoomPage } from "./pages/LiveRoomPage";
 import { QuizLibrary, QuizEditorRoute } from "./pages/QuizzesPage";
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
@@ -26,6 +27,7 @@ export function App() {
       <CacheProvider>
         <BrowserRouter>
           <Routes>
+            <Route path="/practice/:code" element={<PracticePage />} />
             <Route path="/join" element={<JoinRoom />} />
             <Route path="/rooms/:code" element={<LiveRoomPage host={false} />} />
             <Route path="/login" element={<LoginPage />} />
@@ -37,6 +39,8 @@ export function App() {
               }
             >
               <Route path="/" element={<Navigate to="/play" replace />} />
+              <Route path="/reports" element={<ReportsPage />} />
+              <Route path="/reports/:code" element={<ReportPage />} />
               <Route path="/host/:code" element={<LiveRoomPage host />} />
               <Route path="/quizzes" element={<QuizLibrary />} />
               <Route path="/quizzes/:id" element={<QuizEditorRoute />} />

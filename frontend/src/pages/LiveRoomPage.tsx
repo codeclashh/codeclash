@@ -107,6 +107,7 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
         {!room.players.length && <p>No players yet.</p>}
         <ol>{room.players.map(p => <li key={p.id}>{p.nickname}{room.playerId === p.id && " (you)"} · {p.score} points</li>)}</ol>
       </section>
+      {finished && host && <Link to={"/reports/" + code}>View game report</Link>}
       {finished && <Link to={host ? "/quizzes" : "/join"}>{host ? "My quizzes" : "Join another quiz"}</Link>}
     </>}
   </div></main>;

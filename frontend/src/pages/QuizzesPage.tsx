@@ -9,12 +9,12 @@ const message = (error: unknown) => error instanceof Error ? error.message : "So
 export function QuizLibrary() {
   const navigate = useNavigate();
   const [hosting, setHosting] = useState(false);
-  async function host(quizId: string) {
+  async function launch(quizId: string, practice = false) {
     setHosting(true);
     setError("");
     try {
-      const { code } = await roomRequest<{ code: string }>("", { quizId });
-      navigate("/host/" + code);
+      const { code } = await roomRequest<{ code: string }>(practice ? "/practice" : "", { quizId });
+      navigate((practice ? "/reports/" : "/host/") + code);
     } catch (e) { setError(message(e)); }
     finally { setHosting(false); }
   }
@@ -27,13 +27,14 @@ export function QuizLibrary() {
   }, []);
   return <main className="page-main"><div className="page-container quiz-stack">
     <header className="quiz-bar"><h1 className="page-title">My quizzes</h1>
-      <Link className="btn btn-primary" to="/quizzes/new">New quiz</Link></header>
+      <Link to="/reports">Reports</Link><Link className="btn btn-primary" to="/quizzes/new">New quiz</Link></header>
     {error && <p role="alert">{error}</p>}
     {!error && !rows && <p>Loading quizzes…</p>}
     {rows?.length === 0 && <p className="card">Create your first quiz to start adding questions.</p>}
     {rows?.map(row => <article className="card quiz-bar" key={row.id}>
       <Link className="quiz-link" to={"/quizzes/" + row.id}><strong>{row.title}</strong></Link><span>{row.status === "published" ? "Published" : "Draft"} · {row.questionCount} questions</span>
-      {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => void host(row.id)}>Host live</button>}
+      {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => void launch(row.id)}>Host live</button>}
+      {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => void launch(row.id, true)}>Assign practice</button>}
     </article>)}
   </div></main>;
 }
