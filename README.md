@@ -56,3 +56,9 @@ Use Node.js 24 for the backend. Sign in and open **My quizzes** to create, edit,
 Set `QUIZ_AI_API_KEY` in the backend environment (or `backend/.env` for local development), then restart the API. The default provider is OpenAI with `gpt-4o-mini`. Override `QUIZ_AI_MODEL` and `QUIZ_AI_ENDPOINT` for a compatible chat-completions endpoint supporting JSON mode. Run the frontend with mock mode off for generation.
 
 Open **My quizzes → New quiz → Generate from lesson notes**. Paste notes, choose the audience and request 1–10 questions. Generation appends editable questions. Each includes a suggested key, explanation and a supporting quote checked against the input. Regeneration replaces one question using the current notes, or its saved excerpt after reopening. Full lesson notes are sent to the provider and stay out of the quiz database. **Publish quiz** saves the reviewed version in the teacher’s private library. **Save draft** returns it to draft status.
+
+### Live quiz rooms
+
+With the backend connected, open **My quizzes** and choose **Host live** on a published quiz. Give students the six-digit code or the student join link. They can open **Join a live quiz** on the sign-in page and enter a nickname without creating an account. Joining closes when the host selects **Start game**.
+
+The host advances each question and finishes the game. Each round has a 15-second server deadline. A correct answer earns 100 points plus up to 50 for speed. Each player can score once per round. The lobby and scoreboard update by polling. Refreshing the same tab resumes the player's session. Rooms keep a snapshot of the quiz and store answers and scores in the existing SQLite database.
