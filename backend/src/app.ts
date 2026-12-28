@@ -28,9 +28,9 @@ app.get("/api/auth/me", requireAuth, (req, res) => {
 });
 app.use("/api", csrfProtection, apiRouter);
 
-// Local classroom links serve the compiled student interface from the API origin.
+// Local join links serve the compiled player pages from the API origin.
 if (process.env.NODE_ENV !== "production") {
   const client = resolve(__dirname, "../../frontend/dist");
   app.use("/assets", express.static(resolve(client, "assets")));
-  app.get(["/join", "/rooms/:code", "/practice/:code"], (_req, res) => res.sendFile(resolve(client, "index.html")));
+  app.get(["/", "/join", "/rooms/:code", "/practice/:code"], (_req, res) => res.sendFile(resolve(client, "index.html")));
 }

@@ -9,7 +9,7 @@ import { Navbar } from "./components/Navbar";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AdminPage } from "./pages/AdminPage";
 import { LeaderboardPage } from "./pages/LeaderboardPage";
-import { LoginPage } from "./pages/LoginPage";
+import { HomePage } from "./pages/HomePage";
 import { PlayPage } from "./pages/PlayPage";
 
 function AppLayout() {
@@ -30,7 +30,8 @@ export function App() {
             <Route path="/practice/:code" element={<PracticePage />} />
             <Route path="/join" element={<JoinRoom />} />
             <Route path="/rooms/:code" element={<LiveRoomPage host={false} />} />
-            <Route path="/login" element={<LoginPage />} />
+            <Route path="/" element={<HomePage />} />
+            <Route path="/login" element={<HomePage />} />
             <Route
               element={
                 <ProtectedRoute>
@@ -38,7 +39,6 @@ export function App() {
                 </ProtectedRoute>
               }
             >
-              <Route path="/" element={<Navigate to="/quizzes" replace />} />
               <Route path="/reports" element={<ReportsPage />} />
               <Route path="/reports/:code" element={<ReportPage />} />
               <Route path="/host/:code" element={<LiveRoomPage host />} />
@@ -55,7 +55,7 @@ export function App() {
                 }
               />
             </Route>
-            <Route path="*" element={<Navigate to="/play" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
       </CacheProvider>

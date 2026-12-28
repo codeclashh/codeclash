@@ -1,7 +1,6 @@
 import { Zap } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import { CacheBadge } from "./CacheBadge";
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -16,13 +15,13 @@ export function Navbar() {
 
   async function handleLogout() {
     await logout();
-    navigate("/login", { replace: true });
+    navigate("/", { replace: true });
   }
 
   return (
     <header className="topbar">
       <div className="topbar-inner">
-        <NavLink to="/play" className="brand">
+        <NavLink to="/" className="brand">
           <span className="brand-icon" aria-hidden="true">
             <Zap size={18} strokeWidth={2.5} />
           </span>
@@ -30,33 +29,14 @@ export function Navbar() {
         </NavLink>
 
         <nav aria-label="Primary navigation" className="nav-links">
-          <NavLink
-            to="/play"
-            className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
-          >
-            Play
-          </NavLink>
-          <NavLink
-            to="/leaderboard"
-            className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
-          >
-            Leaderboard
-          </NavLink>
-          <NavLink to="/join" className="nav-link">Join room</NavLink>
-          <NavLink to="/quizzes" className="nav-link">My quizzes</NavLink>
-          {user?.role === "admin" && (
-            <NavLink
-              to="/admin"
-              className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
-            >
-              Admin
-            </NavLink>
-          )}
+          <NavLink to="/join" className="nav-link">Join match</NavLink>
+          <NavLink to="/quizzes" className="nav-link">My decks</NavLink>
+          <NavLink to="/play" className="nav-link">Play solo</NavLink>
+          <NavLink to="/leaderboard" className="nav-link">Leaderboard</NavLink>
+          {user?.role === "admin" && <NavLink to="/admin" className="nav-link">Admin</NavLink>}
         </nav>
 
         <div className="topbar-right">
-          <CacheBadge />
-
           {user && (
             <div className="user-pill">
               {user.picture ? (
@@ -95,28 +75,11 @@ export function Navbar() {
       </div>
 
       <nav aria-label="Mobile navigation" className="mobile-nav">
-        <NavLink
-          to="/play"
-          className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
-        >
-          Play
-        </NavLink>
-        <NavLink
-          to="/leaderboard"
-          className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
-        >
-          Leaderboard
-        </NavLink>
-          <NavLink to="/join" className="nav-link">Join room</NavLink>
-          <NavLink to="/quizzes" className="nav-link">My quizzes</NavLink>
-        {user?.role === "admin" && (
-          <NavLink
-            to="/admin"
-            className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
-          >
-            Admin
-          </NavLink>
-        )}
+        <NavLink to="/join" className="nav-link">Join match</NavLink>
+        <NavLink to="/quizzes" className="nav-link">My decks</NavLink>
+        <NavLink to="/play" className="nav-link">Play solo</NavLink>
+        <NavLink to="/leaderboard" className="nav-link">Leaderboard</NavLink>
+        {user?.role === "admin" && <NavLink to="/admin" className="nav-link">Admin</NavLink>}
       </nav>
     </header>
   );
