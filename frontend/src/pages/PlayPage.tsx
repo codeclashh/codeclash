@@ -47,7 +47,7 @@ function SoloGame({ deck, picker }: { deck: string; picker: ReactNode }) {
   const [streak, setStreak] = useState(0);
   const [score, setScore] = useState(0);
   const [finished, setFinished] = useState(false);
-  const currentId = useRef<string>();
+  const currentId = useRef<string | undefined>(undefined);
   const nextButton = useRef<HTMLButtonElement>(null);
 
   const loadQuestion = useCallback(async () => {
