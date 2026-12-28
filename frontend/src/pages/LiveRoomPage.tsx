@@ -1,3 +1,4 @@
+import { QRCodeSVG } from "qrcode.react";
 import { OrbitBoard } from "../components/OrbitBoard";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -51,7 +52,7 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
   const path = "/" + code;
   const joinPath = "/join?code=" + encodeURIComponent(code);
   function apply(next: LiveRoom) {
-    setRoom(old => old && (old.round > next.round || old.serverTime > next.serverTime) ? old : next);
+    setRoom(old => old && (old.round > next.round || old.serverTime > next.serverTime) ? old : { ...next, studentOrigin: next.studentOrigin || old?.studentOrigin });
   }
   useEffect(() => {
     if (!host && !token) return;
@@ -86,13 +87,14 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
   }
   const seconds = room ? Math.max(0, Math.ceil((room.deadline - room.serverTime) / 1000)) : 0;
   const finished = room && room.round >= room.total;
+  const studentLink = (room?.studentOrigin || window.location.origin) + joinPath;
   return <main className="page-main"><div className="page-container quiz-stack">
     <h1 className="page-title">{room?.title || "Live quiz"}</h1>
     {(error || pollError) && <p className="banner banner-error" role="alert">{error || pollError}</p>}
     {!host && !token ? <Link to={joinPath}>Join this room</Link> : !room && !pollError && <p>Connecting…</p>}
     {room && <>
-      <div className="card quiz-bar"><strong>Room code {code}</strong>
-        {host && room.round < 0 && <a href={joinPath} target="_blank" rel="noreferrer">Student join link</a>}</div>
+      <div className="card quiz-bar lobby-code"><strong>Room code {code}</strong>
+        {host && room.round < 0 && <><QRCodeSVG value={studentLink} size={132} marginSize={4} title="Scan to join the room" /><a href={studentLink} target="_blank" rel="noreferrer">Join on your device · {studentLink}</a></>}</div>
       {room.game === "orbit" && <OrbitBoard room={room} host={host} busy={busy} move={v => void act(v)} />}
       {(host || room.game !== "orbit" || room.round < 0) && <section className="card quiz-stack">
         {room.round < 0 ? <h2>{host ? "Waiting for players" : "Waiting for the host to start"}</h2> :

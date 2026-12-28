@@ -72,3 +72,5 @@ Select **Assign practice** on a published quiz and share the student link from i
 ### Classroom game setup
 
 From **My quizzes**, choose **Create with AI** to open the lesson-note generator, or open a published quiz’s **Host live** settings. Select **Orbit Relay** or **Timed quiz**, choose the number of questions, and open the lobby. In Orbit Relay, students advance independently. A correct answer lets them bank two stars or risk the move for a four-star bonus on their next correct response (the bonus expires if that response is wrong). Teachers can see scores and answer counts on the shared screen and finish the session to open its question report.
+
+For a local classroom, build the frontend (`cd frontend && npm run build`) before starting the API. The development API serves the compiled student pages and assets on its own port. Students on the same reachable network can scan the lobby QR code or open the displayed link. If a computer has multiple network adapters, set `STUDENT_ORIGIN` to its reachable student-facing origin. For deployment, set it to the public frontend origin and configure the frontend API URL as usual.

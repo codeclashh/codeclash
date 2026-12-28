@@ -25,7 +25,7 @@ export const USE_MOCK =
   import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === "true";
 
 export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:4000"
+  import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? "http://localhost:4000" : window.location.origin)
 ).replace(/\/$/, "");
 
 export class ApiError extends Error {
@@ -342,6 +342,7 @@ export async function generateQuestions(notes: string, level: string, count: num
 
 export interface LiveRoom {
   game: "classic" | "orbit";
+  studentOrigin?: string;
   flight?: { step: number; pending: boolean; lastCorrect: boolean | null; boosted: boolean;
     question: { text: string; options: string[] } | null };
   code: string;

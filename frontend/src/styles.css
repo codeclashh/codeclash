@@ -1111,3 +1111,5 @@ select {
 .orbit-lane { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .4rem; }
 .flight-track { grid-column: 1/-1; position: relative; height: 1.7rem; border-bottom: 1px dashed #81a9a5; }
 .flight-track svg { position: absolute; color: #ffd376; transition: left .45s ease; }
+.lobby-code strong { font-size: clamp(1.5rem,4vw,2.6rem); }
+.lobby-code a { text-decoration: underline; overflow-wrap: anywhere; }

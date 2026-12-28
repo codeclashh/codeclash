@@ -1,4 +1,5 @@
 import { flight, orbitMove } from "./orbit";
+import { networkInterfaces } from "node:os";
 import { randomInt, randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { database } from "../database";
@@ -76,7 +77,12 @@ function hostRoom(req: Request, res: Response) {
 }
 roomsRouter.get("/rooms/:code/host", requireAuth, (req, res) => {
   const room = hostRoom(req, res);
-  if (room) res.json(view(room));
+  if (!room) return;
+  const lan = Object.values(networkInterfaces()).flat().find(n => n && !n.internal && n.family === "IPv4" &&
+    /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(n.address));
+  const studentOrigin = process.env.STUDENT_ORIGIN || (process.env.NODE_ENV !== "production" && lan
+    ? "http://" + lan.address + ":" + (process.env.PORT || 4000) : undefined);
+  res.json({ ...view(room), studentOrigin });
 });
 roomsRouter.post("/rooms/:code/advance", requireAuth, (req, res) => {
   const room = hostRoom(req, res);
