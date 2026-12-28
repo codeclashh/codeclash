@@ -41,6 +41,9 @@ export function database() {
   if (!db.prepare("PRAGMA table_info(room_answers)").all().some(c => c.name === "maneuver")) {
     db.exec("ALTER TABLE room_answers ADD COLUMN maneuver TEXT");
   }
+  if (!roomColumns.some(c => c.name === "created_at")) {
+    db.exec("ALTER TABLE rooms ADD COLUMN created_at INTEGER");
+  }
   if (!roomColumns.some(c => c.name === "next_code")) {
     db.exec("ALTER TABLE rooms ADD COLUMN next_code TEXT");
   }

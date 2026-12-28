@@ -206,7 +206,7 @@ it("adds a finished match to the leaderboard for signed-in players only, never t
     expect(record).not.toHaveBeenCalled();
     const points = (await match.view(signedIn)).answer.points;
     await match.advance(0);
-    expect(record.mock.calls).toEqual([[LEADERBOARD_KEY, points, "tester"]]);
+    expect(record.mock.calls).toEqual([[LEADERBOARD_KEY, points, "admin-1"]]);
   } finally { vi.restoreAllMocks(); }
 });
 

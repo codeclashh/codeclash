@@ -3,12 +3,14 @@ import { Router, type Request, type Response } from "express";
 import { database } from "../database";
 import { floodLimit } from "../middleware/joinLimits";
 import { requireAuth } from "../middleware";
+import { playerOrigin } from "../playerOrigin";
 
 export const resultsRouter = Router();
 interface Question { text: string; options: string[]; answerIndex: number }
 
 resultsRouter.get("/rooms/reports", requireAuth, (req, res) => {
-  res.json(database().prepare(`SELECT code, title, mode FROM rooms WHERE owner = ?
+  res.json(database().prepare(`SELECT code, title, mode, game, created_at AS createdAt,
+    (SELECT COUNT(*) FROM room_players p WHERE p.code = rooms.code) AS players FROM rooms WHERE owner = ?
     AND (mode = 'practice' OR round >= json_array_length(questions)) ORDER BY rowid DESC`).all(req.user!.sub));
 });
 
@@ -31,7 +33,8 @@ resultsRouter.get("/rooms/:code/report", requireAuth, (req, res) => {
     byPlayer.get(a.player)![Number(a.round)] = Number(a.choice);
   }
   res.json({
-    title: room.title, mode: room.mode, quizId: room.quiz_id,
+    title: room.title, mode: room.mode, quizId: room.quiz_id, createdAt: room.created_at,
+    studentOrigin: playerOrigin(),
     questions: questions.map((q, i) => ({
       text: q.text, options: q.options, answerIndex: q.answerIndex, counts: counts[i],
       unanswered: players.length - counts[i].reduce((sum, n) => sum + n, 0),
@@ -43,9 +46,9 @@ resultsRouter.get("/rooms/:code/report", requireAuth, (req, res) => {
 resultsRouter.post("/rooms/practice", requireAuth, (req, res) => {
   if (typeof req.body?.quizId !== "string") { res.status(400).json({ error: "Choose a deck." }); return; }
   const code = randomUUID();
-  const result = database().prepare(`INSERT INTO rooms(code, quiz_id, owner, title, questions, mode)
-    SELECT ?, id, owner, title, questions, 'practice' FROM quizzes WHERE id = ? AND owner = ? AND status = 'published'`)
-    .run(code, req.body.quizId, req.user!.sub);
+  const result = database().prepare(`INSERT INTO rooms(code, quiz_id, owner, title, questions, mode, created_at)
+    SELECT ?, id, owner, title, questions, 'practice', ? FROM quizzes WHERE id = ? AND owner = ? AND status = 'published'`)
+    .run(code, Date.now(), req.body.quizId, req.user!.sub);
   if (!result.changes) { res.status(404).json({ error: "Choose one of your published decks." }); return; }
   res.status(201).json({ code });
 });

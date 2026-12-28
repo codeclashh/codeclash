@@ -1,7 +1,8 @@
 import { Request, Response, Router } from "express";
 import { findDeckQuestion } from "../cache/deckQuestions";
 import { findQuestionById } from "../cache/questionPool";
-import { answerDeadlineKey, LEADERBOARD_KEY, redis } from "../cache/redis";
+import { addScore } from "../cache/leaderboard";
+import { answerDeadlineKey, redis } from "../cache/redis";
 import { requireAuth } from "../middleware";
 
 export const QUESTION_WINDOW_MS = 15_000;
@@ -41,14 +42,12 @@ answerRouter.post("/answer", requireAuth, async (req: Request, res: Response) =>
     }
 
     const key = answerDeadlineKey(req.user!.sub, questionId);
-    const storedDeadline = await redis.get(key);
+    // Reading and deleting in one step means the same question cannot be answered twice.
+    const storedDeadline = await redis.getdel(key);
     if (!storedDeadline) {
       res.status(400).json({ error: "Question expired or already answered" });
       return;
     }
-
-    // Delete immediately so the same question cannot be answered twice.
-    await redis.del(key);
 
     const now = Date.now();
     const deadline = Number(storedDeadline);
@@ -62,7 +61,7 @@ answerRouter.post("/answer", requireAuth, async (req: Request, res: Response) =>
     const points = computeScore(correct, timeTakenMs);
 
     // Players know the answers to their own decks, so those stay off the leaderboard.
-    if (!gaveUp && !ownDeck) await redis.zincrby(LEADERBOARD_KEY, points, req.user!.name);
+    if (!gaveUp && !ownDeck) await addScore(req.user!.sub, req.user!.name, points);
 
     // The deadline key is already gone, so showing the answer cannot earn points.
     res.json({ correct, points, answerIndex: question.answerIndex });

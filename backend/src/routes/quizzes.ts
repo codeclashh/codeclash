@@ -58,6 +58,11 @@ function save(req: Request, res: Response) {
     res.status(400).json({ error: "Enter a deck name and complete all four choices for each question." });
     return;
   }
+  if (title.trim().length > 120 || questions.length > 100 ||
+      questions.some(q => q.text.length > 600 || q.options.some((o: string) => o.length > 300))) {
+    res.status(400).json({ error: "Keep the deck name under 120 characters, questions under 600, choices under 300, and the deck to 100 questions." });
+    return;
+  }
   const data = JSON.stringify(questions.map(({ text, options, answerIndex, explanation, excerpt }) => ({ text, options, answerIndex, explanation, excerpt })));
   const owner = req.user!.sub;
   if (req.method === "POST") {

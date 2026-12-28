@@ -1,6 +1,6 @@
 import { Request, Response, Router } from "express";
 import { nextDeckQuestion } from "../cache/deckQuestions";
-import { addQuestionToPool, getCachedQuestionPool, type Question } from "../cache/questionPool";
+import { addedQuestions, addQuestionToPool, getCachedQuestionPool, removeAddedQuestion, type Question } from "../cache/questionPool";
 import {
   ANSWER_DEADLINE_TTL_SECONDS,
   answerDeadlineKey,
@@ -30,10 +30,13 @@ questionsRouter.get("/questions/next", requireAuth, async (req: Request, res: Re
         res.status(404).json({ error: "No questions available" });
         return;
       }
-      question = pool[Math.floor(Math.random() * pool.length)];
+      // Never the question they just had, if there is another.
+      const choices = pool.length > 1 ? pool.filter(q => q.id !== after) : pool;
+      question = choices[Math.floor(Math.random() * choices.length)];
     }
 
-    const deadline = Date.now() + QUESTION_WINDOW_MS;
+    const serverTime = Date.now();
+    const deadline = serverTime + QUESTION_WINDOW_MS;
 
     await redis.set(
       answerDeadlineKey(req.user!.sub, question.id),
@@ -48,10 +51,25 @@ questionsRouter.get("/questions/next", requireAuth, async (req: Request, res: Re
       text: question.text,
       options: question.options,
       deadline,
+      serverTime,
     });
   } catch (err) {
     console.error("Error fetching next question:", err);
     res.status(500).json({ error: "Failed to fetch question" });
+  }
+});
+
+questionsRouter.get("/admin/questions", requireAuth, requireRole("admin"), (_req, res) => {
+  res.json(addedQuestions().reverse());
+});
+
+questionsRouter.delete("/admin/questions/:id", requireAuth, requireRole("admin"), async (req, res) => {
+  try {
+    if (await removeAddedQuestion(String(req.params.id))) res.status(204).end();
+    else res.status(404).json({ error: "Question not found" });
+  } catch (err) {
+    console.error("Error deleting question:", err);
+    res.status(500).json({ error: "Failed to delete question" });
   }
 });
 

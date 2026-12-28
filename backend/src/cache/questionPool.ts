@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import initialQuestions from "../data/questions.json";
 import { database } from "../database";
 import {
@@ -24,7 +25,7 @@ export interface NewQuestionInput {
 }
 
 // Built-in questions come from questions.json; admin additions are stored in the database.
-function addedQuestions(): Question[] {
+export function addedQuestions(): Question[] {
   return database().prepare("SELECT id, category, text, options, answerIndex FROM solo_questions ORDER BY rowid").all()
     .map((row) => ({
       id: String(row.id), category: String(row.category), text: String(row.text),
@@ -67,7 +68,7 @@ export function findQuestionById(id: string): Question | undefined {
 
 export async function addQuestionToPool(input: NewQuestionInput): Promise<Question> {
   const created: Question = {
-    id: `added-${addedQuestions().length + 1}`,
+    id: `added-${randomUUID()}`,
     category: input.category?.trim() || "General",
     text: input.text.trim(),
     options: input.options.map((opt) => opt.trim()),
@@ -78,6 +79,12 @@ export async function addQuestionToPool(input: NewQuestionInput): Promise<Questi
     .run(created.id, created.category, created.text, JSON.stringify(created.options), created.answerIndex);
   await redis.del(QUESTIONS_POOL_KEY);
   return created;
+}
+
+export async function removeAddedQuestion(id: string): Promise<boolean> {
+  const { changes } = database().prepare("DELETE FROM solo_questions WHERE id = ?").run(id);
+  if (changes) await redis.del(QUESTIONS_POOL_KEY);
+  return changes > 0;
 }
 
 export async function getCacheStats(): Promise<{ hits: number; misses: number }> {

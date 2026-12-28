@@ -3,7 +3,7 @@ import { Router, type CookieOptions, type Request, type Response } from "express
 import { CodeChallengeMethod, OAuth2Client } from "google-auth-library";
 import { database } from "../database";
 import { csrfProtection } from "../middleware/csrf";
-import { authRateLimiter } from "../middleware/security";
+import { authRateLimiter, sessionRateLimiter } from "../middleware/security";
 import { resolveRole, signAccessToken, type TokenPayload } from "./jwt";
 import {
   issueRefreshToken,
@@ -12,7 +12,7 @@ import {
 } from "./refreshStore";
 
 export const authRouter = Router();
-authRouter.use(authRateLimiter);
+authRouter.use(sessionRateLimiter);
 
 const VALID_ISSUERS = new Set([
   "https://accounts.google.com",
@@ -72,7 +72,7 @@ authRouter.get("/options", (req, res) => {
   res.json({ localPreview: localPreviewAvailable(req) });
 });
 
-authRouter.post("/preview", csrfProtection, async (req, res) => {
+authRouter.post("/preview", authRateLimiter, csrfProtection, async (req, res) => {
   if (!localPreviewAvailable(req)) { res.sendStatus(404); return; }
   const user: TokenPayload = { sub: "preview-" + crypto.randomUUID(), name: "Preview host", role: "user" };
   try {
@@ -96,7 +96,7 @@ function loginFailure(req: Request, res: Response, status: number, error: string
   }
 }
 
-authRouter.get("/google", (req, res) => {
+authRouter.get("/google", authRateLimiter, (req, res) => {
   if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
     loginFailure(req, res, 500, "Google OAuth is not configured");
     return;
@@ -127,7 +127,7 @@ authRouter.get("/google", (req, res) => {
   res.redirect(authUrl);
 });
 
-authRouter.get("/callback", async (req, res) => {
+authRouter.get("/callback", authRateLimiter, async (req, res) => {
   const code = typeof req.query.code === "string" ? req.query.code : "";
   const state = typeof req.query.state === "string" ? req.query.state : "";
   const rawTx = req.cookies?.oauth_tx;
@@ -229,7 +229,15 @@ authRouter.post("/refresh", async (req, res) => {
     return;
   }
 
-  const rotated = await rotateRefreshToken(currentToken);
+  let rotated;
+  try {
+    rotated = await rotateRefreshToken(currentToken);
+  } catch (err) {
+    // Keep the cookie: the session is still good once Redis is back.
+    console.error("Could not refresh a session:", err);
+    res.status(503).json({ error: "Sign-in is unavailable right now. Try again shortly." });
+    return;
+  }
   if (!rotated) {
     res.clearCookie("refresh_token", { path: "/auth" });
     res.status(401).json({ error: "Invalid or expired refresh token" });
@@ -244,7 +252,11 @@ authRouter.post("/refresh", async (req, res) => {
 authRouter.post("/logout", async (req, res) => {
   const currentToken = req.cookies?.refresh_token;
   if (typeof currentToken === "string" && currentToken) {
-    await revokeRefreshToken(currentToken);
+    try {
+      await revokeRefreshToken(currentToken);
+    } catch (err) {
+      console.error("Could not revoke a session:", err);
+    }
   }
   res.clearCookie("refresh_token", { path: "/auth" });
   res.status(204).end();
