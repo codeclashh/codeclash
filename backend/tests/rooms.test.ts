@@ -225,3 +225,20 @@ it("deletes a deck for its owner only, keeping finished recaps", async () => {
   expect(after.quizId).toBeNull();
   expect(after.questions).toHaveLength(1);
 });
+
+it("lets only the host remove a player, and only in the lobby", async () => {
+  const match = await classicMatch(1);
+  const ana = (await match.join("Ana").expect(201)).body.token;
+  const rude = (await match.join("Rude").expect(201)).body.token;
+  const id = (await match.view(rude)).playerId;
+  const kick = (auth: string, playerId: string) =>
+    match.api.post(match.path + "/kick").set("Authorization", auth).send({ playerId });
+  await kick(bearer("admin"), id).expect(404);
+  const lobby = (await kick(match.owner, id).expect(200)).body;
+  expect(lobby.players.map((p: { nickname: string }) => p.nickname)).toEqual(["Ana"]);
+  await match.api.get(match.path + "/player").set("X-Player-Token", rude).expect(403);
+  await kick(match.owner, id).expect(404);
+  const anaId = (await match.view(ana)).playerId;
+  await match.advance(-1);
+  await kick(match.owner, anaId).expect(409);
+});

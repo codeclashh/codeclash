@@ -78,6 +78,7 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
   const [error, setError] = useState("");
   const [pollError, setPollError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [removed, setRemoved] = useState(false);
   const token = host ? undefined : sessionStorage.getItem(storageKey(code)) || undefined;
   const path = "/" + code;
   const navigate = useNavigate();
@@ -100,7 +101,15 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
           if (host || next.nextCode) return;
           delay = 2000;
         }
-      } catch (e) { if (active) setPollError(message(e)); }
+      } catch (e) {
+        if (!active) return;
+        if (!host && e instanceof ApiError && e.status === 403) {
+          sessionStorage.removeItem(storageKey(code));
+          setRemoved(true);
+          return;
+        }
+        setPollError(message(e));
+      }
       if (active) timer = window.setTimeout(poll, delay);
     }
     void poll();
@@ -120,6 +129,11 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
     } catch (e) { setError(message(e)); }
     finally { setBusy(false); }
   }
+  async function kick(playerId: string) {
+    setError("");
+    try { apply(await roomRequest<LiveRoom>(path + "/kick", { playerId })); }
+    catch (e) { setError(message(e)); }
+  }
   async function rematch() {
     setBusy(true);
     setError("");
@@ -137,6 +151,11 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
   const questionOpen = !!room && room.game === "classic" && room.round >= 0 && !finished && !reveal;
   const won = !!reveal && room?.answer?.choice === reveal.answerIndex;
   const studentLink = (room?.studentOrigin || window.location.origin) + joinPath;
+  if (removed) return <main className="page-main"><div className="page-container quiz-stack">
+    <h1 className="page-title">You’re no longer in this match</h1>
+    <p>The host may have removed you from the lobby.</p>
+    <Link to="/join">Join a match</Link>
+  </div></main>;
   return <main className="page-main"><div className="page-container quiz-stack">
     <h1 className="page-title">{room?.title || "Match"}</h1>
     {(error || pollError) && <p className="banner banner-error" role="alert">{error || pollError}</p>}
@@ -186,7 +205,9 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
         {room.game !== "orbit" && <section className="card quiz-stack"><h2>{room.round < 0 ? "Players" : "Scoreboard"}</h2>
           {!room.players.length && <p>No players yet.</p>}
           <ol>{room.players.map(p => <li key={p.id}>{p.nickname}{room.playerId === p.id && " (you)"} · {p.score} points
-            {p.streak > 1 && <span className="streak"><Flame size={14} aria-hidden="true" />{p.streak} in a row</span>}</li>)}</ol>
+            {p.streak > 1 && <span className="streak"><Flame size={14} aria-hidden="true" />{p.streak} in a row</span>}
+            {host && room.round < 0 && <button type="button" className="btn btn-ghost kick" aria-label={"Remove " + p.nickname}
+              onClick={() => void kick(p.id)}>Remove</button>}</li>)}</ol>
         </section>}
     </>)}
   </div></main>;

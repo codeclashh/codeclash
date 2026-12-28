@@ -152,6 +152,16 @@ roomsRouter.post("/rooms/:code/rematch", requireAuth, (req, res) => {
   res.status(201).json({ code });
 });
 
+roomsRouter.post("/rooms/:code/kick", requireAuth, (req, res) => {
+  const room = hostRoom(req, res);
+  if (!room) return;
+  if (room.round !== -1) { res.status(409).json({ error: "Players can only be removed in the lobby." }); return; }
+  const removed = database().prepare("DELETE FROM room_players WHERE id = ? AND code = ?")
+    .run(String(req.body?.playerId), room.code);
+  if (!removed.changes) { res.status(404).json({ error: "That player is not in this lobby." }); return; }
+  res.json(view(room));
+});
+
 function participant(req: Request, res: Response) {
   const code = String(req.params.code);
   const player = database().prepare("SELECT id FROM room_players WHERE code = ? AND token = ?")
