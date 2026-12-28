@@ -35,6 +35,12 @@ export function database() {
   if (!roomColumns.some(c => c.name === "quiz_id")) {
     db.exec("ALTER TABLE rooms ADD COLUMN quiz_id TEXT");
   }
+  if (!roomColumns.some(c => c.name === "game")) {
+    db.exec("ALTER TABLE rooms ADD COLUMN game TEXT NOT NULL DEFAULT 'classic'");
+  }
+  if (!db.prepare("PRAGMA table_info(room_answers)").all().some(c => c.name === "maneuver")) {
+    db.exec("ALTER TABLE room_answers ADD COLUMN maneuver TEXT");
+  }
   connection = db;
   return db;
 }

@@ -1,3 +1,4 @@
+import { OrbitBoard } from "../components/OrbitBoard";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { roomRequest, type LiveRoom } from "../api/client";
@@ -70,12 +71,15 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
     return () => { active = false; window.clearTimeout(timer); };
   }, [host, path, token]);
 
-  async function act(choice?: number) {
+  async function act(choice?: number | "bank" | "charge") {
     if (!room) return;
     setBusy(true);
     setError("");
     try {
-      const next = await roomRequest<LiveRoom>(path + (host ? "/advance" : "/answer"), { round: room.round, choice }, token);
+      const maneuver = typeof choice === "string";
+      const round = host ? room.round : room.flight?.step ?? room.round;
+      const next = await roomRequest<LiveRoom>(path + (host ? "/advance" : maneuver ? "/maneuver" : "/answer"),
+        maneuver ? { round, maneuver: choice } : { round, choice }, token);
       apply(next);
     } catch (e) { setError(message(e)); }
     finally { setBusy(false); }
@@ -89,7 +93,8 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
     {room && <>
       <div className="card quiz-bar"><strong>Room code {code}</strong>
         {host && room.round < 0 && <a href={joinPath} target="_blank" rel="noreferrer">Student join link</a>}</div>
-      <section className="card quiz-stack">
+      {room.game === "orbit" && <OrbitBoard room={room} host={host} busy={busy} move={v => void act(v)} />}
+      {(host || room.game !== "orbit" || room.round < 0) && <section className="card quiz-stack">
         {room.round < 0 ? <h2>{host ? "Waiting for players" : "Waiting for the host to start"}</h2> :
           finished ? <h2>Game complete</h2> : room.question && <>
             <div className="quiz-bar"><strong>Question {room.round + 1} of {room.total}</strong>
@@ -101,12 +106,12 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
             {room.answer && <p role="status">Answer recorded · {room.answer.points} points</p>}
           </>}
         {host && !finished && <button className="btn btn-primary" disabled={busy || !room.players.length} onClick={() => void act()}>
-          {room.round < 0 ? "Start game" : room.round + 1 === room.total ? "Finish game" : "Next question"}</button>}
-      </section>
-      <section className="card quiz-stack"><h2>{room.round < 0 ? "Players" : "Room scoreboard"}</h2>
+          {room.round < 0 ? "Start game" : room.game === "orbit" || room.round + 1 === room.total ? "Finish game" : "Next question"}</button>}
+      </section>}
+      {room.game !== "orbit" && <section className="card quiz-stack"><h2>{room.round < 0 ? "Players" : "Room scoreboard"}</h2>
         {!room.players.length && <p>No players yet.</p>}
         <ol>{room.players.map(p => <li key={p.id}>{p.nickname}{room.playerId === p.id && " (you)"} · {p.score} points</li>)}</ol>
-      </section>
+      </section>}
       {finished && host && <Link to={"/reports/" + code}>View game report</Link>}
       {finished && <Link to={host ? "/quizzes" : "/join"}>{host ? "My quizzes" : "Join another quiz"}</Link>}
     </>}

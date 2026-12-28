@@ -68,3 +68,7 @@ The host advances each question and finishes the game. Each round has a 15-secon
 After a live game, select **View game report**, or return to **My quizzes → Reports**. The host can see each learner’s submitted choices, how often each option was selected, and how many answers were missing.
 
 Select **Assign practice** on a published quiz and share the student link from its report. Students enter a nickname and answer at their own pace. Refreshing the same tab resumes the attempt. Teachers can reopen the report to see progress. Each assignment keeps a snapshot: edit and publish the source quiz, then assign it again to share the updated questions. Existing links and results keep their original questions.
+
+### Classroom game setup
+
+From **My quizzes**, choose **Create with AI** to open the lesson-note generator, or open a published quiz’s **Host live** settings. Select **Orbit Relay** or **Timed quiz**, choose the number of questions, and open the lobby. In Orbit Relay, students advance independently. A correct answer lets them bank two stars or risk the move for a four-star bonus on their next correct response (the bonus expires if that response is wrong). Teachers can see scores and answer counts on the shared screen and finish the session to open its question report.

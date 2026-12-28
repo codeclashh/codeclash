@@ -341,13 +341,16 @@ export async function generateQuestions(notes: string, level: string, count: num
 }
 
 export interface LiveRoom {
+  game: "classic" | "orbit";
+  flight?: { step: number; pending: boolean; lastCorrect: boolean | null; boosted: boolean;
+    question: { text: string; options: string[] } | null };
   code: string;
   title: string;
   round: number;
   total: number;
   deadline: number;
   serverTime: number;
-  players: { id: string; nickname: string; score: number }[];
+  players: { id: string; nickname: string; answered: number; score: number }[];
   playerId?: string;
   question: { text: string; options: string[] } | null;
   answer: { choice: number; points: number } | null;

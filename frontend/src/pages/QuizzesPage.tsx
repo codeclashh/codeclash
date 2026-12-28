@@ -9,11 +9,14 @@ const message = (error: unknown) => error instanceof Error ? error.message : "So
 export function QuizLibrary() {
   const navigate = useNavigate();
   const [hosting, setHosting] = useState(false);
+  const [setup, setSetup] = useState<QuizSummary>();
+  const [game, setGame] = useState("orbit");
+  const [length, setLength] = useState(1);
   async function launch(quizId: string, practice = false) {
     setHosting(true);
     setError("");
     try {
-      const { code } = await roomRequest<{ code: string }>(practice ? "/practice" : "", { quizId });
+      const { code } = await roomRequest<{ code: string }>(practice ? "/practice" : "", practice ? { quizId } : { quizId, game, length });
       navigate((practice ? "/reports/" : "/host/") + code);
     } catch (e) { setError(message(e)); }
     finally { setHosting(false); }
@@ -33,8 +36,18 @@ export function QuizLibrary() {
     {rows?.length === 0 && <p className="card">Create your first quiz to start adding questions.</p>}
     {rows?.map(row => <article className="card quiz-bar" key={row.id}>
       <Link className="quiz-link" to={"/quizzes/" + row.id}><strong>{row.title}</strong></Link><span>{row.status === "published" ? "Published" : "Draft"} · {row.questionCount} questions</span>
-      {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => void launch(row.id)}>Host live</button>}
+      {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => { setSetup(row); setLength(row.questionCount); }}>Host live</button>}
       {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => void launch(row.id, true)}>Assign practice</button>}
+      {setup?.id === row.id && <section className="mission-setup quiz-stack">
+        <h2>Choose your game</h2>
+        <label className="field">Game mode<select className="select" value={game} onChange={e => setGame(e.target.value)}>
+          <option value="orbit">Orbit Relay</option><option value="classic">Timed quiz</option></select></label>
+        <p>{game === "orbit" ? "Pilots fly independently. Each correct answer unlocks a decision: bank two stars or charge the next answer for four. Most stars wins." : "Everyone answers together. The host advances each timed question."}</p>
+        <label className="field">Questions to play<input className="input" type="number" min={1} max={row.questionCount} value={length}
+          onChange={e => setLength(Number(e.target.value))} /></label>
+        <div className="quiz-actions"><button className="btn btn-primary" disabled={hosting || length < 1 || length > row.questionCount} onClick={() => void launch(row.id)}>Open lobby</button>
+        <button className="btn btn-ghost" onClick={() => setSetup(undefined)}>Cancel</button></div>
+      </section>}
     </article>)}
   </div></main>;
 }

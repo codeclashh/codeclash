@@ -1099,3 +1099,15 @@ select {
 .quiz-bar { justify-content: space-between; }
 .quiz-link { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .quiz-link:hover strong { text-decoration: underline; }
+
+.mission-setup { flex-basis: 100%; border-top: 1px solid var(--outline); padding-top: 1.25rem; }
+.mission-setup h2,.mission-setup p,.orbit-board h2,.orbit-board h3 { margin: 0; }
+.orbit-board { background: #143b41; color: #fff4d8; border-radius: 16px; padding: clamp(1.2rem,4vw,3rem); display: grid; gap: 1.25rem; }
+.orbit-board header,.orbit-board h3 { display: flex; align-items: center; gap: .7rem; }
+.orbit-board h2 { font: 600 clamp(2.3rem,5vw,4rem)/1 Georgia,serif; }
+.flight-console,.fleet { display: grid; gap: 1rem; }
+.flight-console button { display: flex; align-items: center; gap: .7rem; background: #ffe3a0; color: #163d40; padding: 1rem; border: 0; border-radius: 9px; cursor: pointer; font-weight: 700; }
+.flight-console button:hover { background: #fff4d8; }
+.orbit-lane { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .4rem; }
+.flight-track { grid-column: 1/-1; position: relative; height: 1.7rem; border-bottom: 1px dashed #81a9a5; }
+.flight-track svg { position: absolute; color: #ffd376; transition: left .45s ease; }

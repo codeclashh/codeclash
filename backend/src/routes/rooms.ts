@@ -1,3 +1,4 @@
+import { flight, orbitMove } from "./orbit";
 import { randomInt, randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { database } from "../database";
@@ -11,20 +12,22 @@ function readRoom(code: string) {
   const row = database().prepare("SELECT * FROM rooms WHERE code = ? AND mode = 'live'").get(code);
   if (!row) return undefined;
   return {
-    code, owner: String(row.owner), title: String(row.title), round: Number(row.round),
+    code, game: String(row.game), owner: String(row.owner), title: String(row.title), round: Number(row.round),
     deadline: Number(row.deadline), questions: JSON.parse(String(row.questions)) as RoundQuestion[],
   };
 }
 type Room = NonNullable<ReturnType<typeof readRoom>>;
 
 function view(room: Room, player?: string) {
-  const q = room.questions[room.round];
-  const players = database().prepare(`SELECT p.id, p.nickname, COALESCE(SUM(a.points), 0) AS score
+  const q = room.game === "classic" ? room.questions[room.round] : undefined;
+  const players = database().prepare(`SELECT p.id, p.nickname, COUNT(a.round) AS answered, COALESCE(SUM(a.points), 0) AS score
     FROM room_players p LEFT JOIN room_answers a ON a.player = p.id
     WHERE p.code = ? GROUP BY p.id ORDER BY score DESC, p.rowid`).all(room.code);
   const answer = player && database().prepare("SELECT choice, points FROM room_answers WHERE player = ? AND round = ?")
     .get(player, room.round);
   return {
+    game: room.game,
+    flight: room.game === "orbit" && player && room.round === 0 ? flight(room, player) : null,
     code: room.code, title: room.title, round: room.round, total: room.questions.length,
     deadline: room.deadline, serverTime: Date.now(), players, playerId: player, answer: answer || null,
     question: q ? { text: q.text, options: q.options } : null,
@@ -36,10 +39,16 @@ roomsRouter.post("/rooms", requireAuth, (req, res) => {
   const quiz = database().prepare("SELECT title, questions FROM quizzes WHERE id = ? AND owner = ? AND status = 'published'")
     .get(req.body.quizId, req.user!.sub);
   if (!quiz) { res.status(404).json({ error: "Choose one of your published quizzes." }); return; }
-  const insert = database().prepare("INSERT INTO rooms(code, owner, title, questions, quiz_id) VALUES (?, ?, ?, ?, ?) ON CONFLICT(code) DO NOTHING");
+  const game = req.body.game ?? "classic";
+  const all: RoundQuestion[] = JSON.parse(String(quiz.questions));
+  const length = req.body.length ?? all.length;
+  if (!["classic", "orbit"].includes(game) || !Number.isInteger(length) || length < 1 || length > all.length) {
+    res.status(400).json({ error: "Choose a valid game and mission length." }); return;
+  }
+  const insert = database().prepare("INSERT INTO rooms(code, owner, title, questions, quiz_id, game) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(code) DO NOTHING");
   for (let attempt = 0; attempt < 10; attempt++) {
     const code = String(randomInt(100000, 1000000));
-    if (insert.run(code, req.user!.sub, quiz.title, quiz.questions, req.body.quizId).changes) {
+    if (insert.run(code, req.user!.sub, quiz.title, JSON.stringify(all.slice(0, length)), req.body.quizId, game).changes) {
       res.status(201).json({ code });
       return;
     }
@@ -75,8 +84,8 @@ roomsRouter.post("/rooms/:code/advance", requireAuth, (req, res) => {
   if (req.body?.round !== room.round || room.round >= room.questions.length) {
     res.status(409).json({ error: "The room has already advanced." }); return;
   }
-  const round = room.round + 1;
-  const deadline = round < room.questions.length ? Date.now() + QUESTION_WINDOW_MS : 0;
+  const round = room.game === "orbit" && room.round === 0 ? room.questions.length : room.round + 1;
+  const deadline = room.game === "classic" && round < room.questions.length ? Date.now() + QUESTION_WINDOW_MS : 0;
   const update = database().prepare("UPDATE rooms SET round = ?, deadline = ? WHERE code = ? AND round = ?")
     .run(round, deadline, room.code, room.round);
   if (!update.changes) { res.status(409).json({ error: "The room has already advanced." }); return; }
@@ -103,6 +112,10 @@ roomsRouter.post("/rooms/:code/answer", (req, res) => {
   if (!Number.isInteger(choice) || choice < 0 || choice > 3) {
     res.status(400).json({ error: "Choose one of the four answers." }); return;
   }
+  if (room.game === "orbit") {
+    if (!orbitMove(room, player, round, choice)) { res.status(409).json({ error: "Your mission has advanced. Check the current move." }); return; }
+    res.json(view(room, player)); return;
+  }
   const q = room.questions[room.round];
   const now = Date.now();
   if (!q || round !== room.round || now >= room.deadline) {
@@ -114,4 +127,15 @@ roomsRouter.post("/rooms/:code/answer", (req, res) => {
     ON CONFLICT(player, round) DO NOTHING`).run(player, choice, points, room.code, round, Date.now());
   if (!saved.changes) { res.status(409).json({ error: "Answer already recorded or question closed." }); return; }
   res.json(view(room, player));
+});
+
+roomsRouter.post("/rooms/:code/maneuver", (req, res) => {
+  const session = participant(req, res);
+  if (!session) return;
+  const { round, maneuver } = req.body ?? {};
+  if (session.room.game !== "orbit" || !["bank", "charge"].includes(maneuver) ||
+      !orbitMove(session.room, session.player, round, maneuver)) {
+    res.status(409).json({ error: "This move is unavailable." }); return;
+  }
+  res.json(view(session.room, session.player));
 });

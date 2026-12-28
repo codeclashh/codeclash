@@ -62,3 +62,30 @@ it("isolates rooms and players, snapshots questions, and scores each round once 
   expect(report.body.quizId).toBe(saved.body.id);
   await api.get(base + second + "/report").set("Authorization", owner).expect(409);
 });
+
+it("lets pilots progress independently and spend each earned move once", async () => {
+  const api = request(app);
+  const owner = bearer("user");
+  const questions = ["North?", "South?", "East?"].map(text => ({ text, options: ["A","B","C","D"], answerIndex: 0 }));
+  const quiz = await api.post("/api/quizzes").set("Authorization", owner).send({ title: "Directions", questions, status: "published" });
+  const room = await api.post("/api/rooms").set("Authorization", owner).send({ quizId: quiz.body.id, game: "orbit", length: 2 }).expect(201);
+  const path = "/api/rooms/" + room.body.code;
+  const join = async (nickname: string) => (await api.post(path + "/join").send({ nickname }).expect(201)).body.token;
+  const pilot = await join("North");
+  const observer = await join("East");
+  const advance = (round: number) => api.post(path + "/advance").set("Authorization", owner).send({ round });
+  const act = (route: string, body: object) => api.post(path + route).set("X-Player-Token", pilot).send(body);
+  await advance(-1).expect(200);
+  await act("/answer", { round: 0, choice: 0 }).expect(200);
+  await act("/answer", { round: 0, choice: 1 }).expect(409);
+  await act("/maneuver", { round: 0, maneuver: "charge" }).expect(200);
+  await act("/maneuver", { round: 0, maneuver: "bank" }).expect(409);
+  const answer = await act("/answer", { round: 1, choice: 1 }).expect(200);
+  expect(answer.body.players.find((p: {score: number}) => p.score > 0)).toBeUndefined();
+  expect(answer.body.flight.step).toBe(2);
+  const other = await api.get(path + "/player").set("X-Player-Token", observer).expect(200);
+  expect(other.body.flight.step).toBe(0);
+  await advance(0).expect(200);
+  const report = await api.get(path + "/report").set("Authorization", owner).expect(200);
+  expect(report.body.questions.map((q: {counts: number[]}) => q.counts)).toEqual([[1,0,0,0],[0,1,0,0]]);
+});
