@@ -1,8 +1,8 @@
 import { Rocket, Star, Radio, Flag } from "lucide-react";
 import type { LiveRoom } from "../api/client";
 
-export function OrbitBoard({ room, host, busy, move }: {
-  room: LiveRoom; host: boolean; busy: boolean; move: (value: number | "bank" | "charge") => void;
+export function OrbitBoard({ room, busy, move }: {
+  room: LiveRoom; busy: boolean; move: (value: number | "bank" | "charge") => void;
 }) {
   const f = room.flight;
   const done = room.round >= room.total;
@@ -23,7 +23,7 @@ export function OrbitBoard({ room, host, busy, move }: {
           <button key={i} disabled={busy} onClick={() => move(i)}>{o}</button>)}</div>
       </> : <h3>Flight complete. Watch the fleet finish.</h3>}
     </div>}
-    {(host || done || room.round >= 0) && <div className="fleet"><h3>{done ? "Final standings" : "Fleet positions"}</h3>
+    {room.round >= 0 && <div className="fleet"><h3>{done ? "Final standings" : "Fleet positions"}</h3>
       {room.players.map((p, i) => <div key={p.id} className="orbit-lane">
         <strong>{i + 1}. {p.nickname}{p.id === room.playerId && " (you)"}</strong><span>{room.round >= 0 && <small>{p.answered}/{room.total} answered · </small>}{p.score} ★</span>
         <div className="flight-track"><Rocket aria-hidden="true" style={{ left: (p.score / best * 92) + "%" }}/></div>

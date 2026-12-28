@@ -170,7 +170,7 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
     </> : <>
         <div className="card quiz-bar lobby-code"><strong>Game code {code}</strong>
           {host && room.round < 0 && <><QRCodeSVG value={studentLink} size={132} marginSize={4} title="Scan to join the match" /><a href={studentLink} target="_blank" rel="noreferrer">Join on your device · {studentLink}</a></>}</div>
-        {room.game === "orbit" && <OrbitBoard room={room} host={host} busy={busy} move={v => void act(v)} />}
+        {room.game === "orbit" && <OrbitBoard room={room} busy={busy} move={v => void act(v)} />}
         {(host || room.game !== "orbit" || room.round < 0) && <section className="card quiz-stack">
           {room.round < 0 ? <h2>{host ? "Waiting for players" : "Waiting for the host to start"}</h2> :
             room.question && <>
@@ -202,9 +202,9 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
           {host && <button className="btn btn-primary" disabled={busy || !room.players.length || questionOpen} onClick={() => void act()}>
             {room.round < 0 ? "Start match" : questionOpen ? "Waiting for answers…" : room.game === "orbit" || room.round + 1 === room.total ? "Finish match" : "Next question"}</button>}
         </section>}
-        {room.game !== "orbit" && <section className="card quiz-stack"><h2>{room.round < 0 ? "Players" : "Scoreboard"}</h2>
+        {(room.game !== "orbit" || room.round < 0) && <section className="card quiz-stack"><h2>{room.round < 0 ? "Players" : "Scoreboard"}</h2>
           {!room.players.length && <p>No players yet.</p>}
-          <ol>{room.players.map(p => <li key={p.id}>{p.nickname}{room.playerId === p.id && " (you)"} · {p.score} points
+          <ol>{room.players.map(p => <li key={p.id}>{p.nickname}{room.playerId === p.id && " (you)"}{room.round >= 0 && " · " + p.score + " points"}
             {p.streak > 1 && <span className="streak"><Flame size={14} aria-hidden="true" />{p.streak} in a row</span>}
             {host && room.round < 0 && <button type="button" className="btn btn-ghost kick" aria-label={"Remove " + p.nickname}
               onClick={() => void kick(p.id)}>Remove</button>}</li>)}</ol>
