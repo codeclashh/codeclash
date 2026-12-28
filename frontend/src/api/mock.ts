@@ -181,14 +181,24 @@ export async function mockFetchLeaderboard(): Promise<LeaderboardEntry[]> {
   return Array.from(leaderboardMap.entries())
     .map(([name, score]) => ({ name, score }))
     .sort((a, b) => b.score - a.score)
-    .slice(0, 10);
+    .map((entry, i) => ({ ...entry, rank: i + 1, you: entry.name === mockUser?.name }))
+    .filter(entry => entry.rank <= 10 || entry.you);
+}
+
+export async function mockFetchAddedQuestions(): Promise<CreatedQuestion[]> {
+  return mockPool.filter(q => q.id.startsWith("added-")).reverse();
+}
+
+export async function mockDeleteQuestion(id: string): Promise<void> {
+  mockPool.splice(mockPool.findIndex(q => q.id === id), 1);
+  poolCachedUntil = 0;
 }
 
 export async function mockCreateQuestion(
   payload: NewQuestionPayload
 ): Promise<CreatedQuestion> {
   const created: MockQuestion = {
-    id: `q${mockPool.length + 1}`,
+    id: "added-" + crypto.randomUUID(),
     category: payload.category?.trim() || "General",
     text: payload.text.trim(),
     options: [

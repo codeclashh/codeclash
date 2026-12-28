@@ -1,12 +1,21 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ArrowDown, ArrowLeft, ArrowUp, Layers, Play, Plus, Rocket, Sparkles, Trash2, Users } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { deleteQuiz, generateQuestions, roomRequest, listQuizzes, loadQuiz, saveQuiz } from "../api/client";
+import { ChoiceFields } from "../components/ChoiceFields";
+import { AnswerTiles, plural, usePageTitle } from "../components/ui";
 import type { NewQuestionPayload, QuizDraft, QuizSummary } from "../types";
 
 const blankQuestion = (): NewQuestionPayload => ({ text: "", options: ["", "", "", ""], answerIndex: 0 });
 const message = (error: unknown) => error instanceof Error ? error.message : "Something went wrong.";
 
+const GAMES = [
+  { id: "orbit", name: "Orbit Relay", icon: Rocket, about: "Everyone plays at their own pace. Bank two stars per correct answer, or risk them for four." },
+  { id: "classic", name: "Classic", icon: Users, about: "Everyone answers together against a 15-second clock. Fast answers score more." },
+];
+
 export function QuizLibrary() {
+  usePageTitle("My decks");
   const navigate = useNavigate();
   const [hosting, setHosting] = useState(false);
   const [setup, setSetup] = useState<QuizSummary>();
@@ -40,31 +49,46 @@ export function QuizLibrary() {
   }, []);
   return <main className="page-main"><div className="page-container quiz-stack">
     <header className="quiz-bar"><h1 className="page-title">My decks</h1>
-      <Link to="/reports">Match history</Link><Link className="btn btn-primary" to="/quizzes/new?ai=1">Generate with AI</Link><Link to="/quizzes/new">Build by hand</Link></header>
-    {error && <p role="alert">{error}</p>}
-    {!error && !rows && <p>Loading decks…</p>}
-    {rows?.length === 0 && <p className="card">Build your first deck to start a match.</p>}
-    {rows?.map(row => <article className="card quiz-bar" key={row.id}>
-      <Link className="quiz-link" to={"/quizzes/" + row.id}><strong>{row.title}</strong></Link><span>{row.status === "published" ? "Published" : "Draft"} · {row.questionCount} questions</span>
-      {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => { setSetup(row); setLength(row.questionCount); }}>Host match</button>}
-      {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => void launch(row.id, true)}>Challenge a friend</button>}
-      {row.status === "published" && <Link className="btn btn-secondary" to={"/play?deck=" + row.id}>Play solo</Link>}
-      <button className="btn btn-ghost" disabled={hosting} onClick={() => setDoomed(row.id)}>Delete</button>
-      {doomed === row.id && <section className="mission-setup quiz-stack" role="alert">
+      <div className="quiz-actions">
+        <Link className="btn btn-ghost" to="/reports">Match history</Link>
+        <Link className="btn btn-secondary" to="/quizzes/new"><Plus size={18} aria-hidden="true" />Build by hand</Link>
+        <Link className="btn btn-primary" to="/quizzes/new?ai=1"><Sparkles size={18} aria-hidden="true" />Generate with AI</Link>
+      </div></header>
+    {error && <p className="banner banner-error" role="alert">{error}</p>}
+    {!error && !rows && <p className="muted" role="status">Loading decks…</p>}
+    {rows?.length === 0 && <section className="card empty"><Layers size={40} aria-hidden="true" />
+      <h2 className="card-title">No decks yet</h2><p>Build your first deck to start a match. Write the questions yourself, or paste some text and let AI draft them.</p></section>}
+    {rows?.map(row => <article className="card deck" key={row.id}>
+      <div className="deck-head">
+        <h2 className="card-title"><Link className="quiz-link" to={"/quizzes/" + row.id}>{row.title}</Link></h2>
+        <p className="page-subtitle">{plural(row.questionCount, "question")} · {row.status === "published" ? "Published" : "Draft, publish it to play"}</p>
+      </div>
+      <div className="quiz-actions">
+        {row.status === "published" && <>
+          <button type="button" className="btn btn-primary" disabled={hosting} aria-expanded={setup?.id === row.id}
+            onClick={() => { setDoomed(undefined); setSetup(row); setLength(row.questionCount); }}>Host match</button>
+          <Link className="btn btn-secondary" to={"/play?deck=" + row.id}><Play size={16} aria-hidden="true" />Play solo</Link>
+          <button type="button" className="btn btn-secondary" disabled={hosting} onClick={() => void launch(row.id, true)}>Challenge a friend</button></>}
+        <Link className={"btn " + (row.status === "published" ? "btn-ghost" : "btn-secondary")} to={"/quizzes/" + row.id}>Edit</Link>
+        <button type="button" className="btn btn-ghost" disabled={hosting} aria-label={"Delete " + row.title}
+          onClick={() => { setSetup(undefined); setDoomed(row.id); }}><Trash2 size={16} aria-hidden="true" />Delete</button>
+      </div>
+      {doomed === row.id && <section className="deck-panel" role="alert">
         <p>Delete “{row.title}”? This can’t be undone. Past match recaps stay, and challenge links you shared keep working.</p>
-        <div className="quiz-actions"><button className="btn btn-primary" disabled={hosting} onClick={() => void remove(row.id)}>Delete deck</button>
-          <button className="btn btn-ghost" onClick={() => setDoomed(undefined)}>Keep it</button></div>
+        <div className="quiz-actions"><button type="button" className="btn btn-danger" disabled={hosting} onClick={() => void remove(row.id)}>Delete deck</button>
+          <button type="button" className="btn btn-ghost" onClick={() => setDoomed(undefined)}>Keep it</button></div>
       </section>}
-      {setup?.id === row.id && <section className="mission-setup quiz-stack">
-        <h2>Choose your game</h2>
-        <label className="field">Game mode<select className="select" value={game} onChange={e => setGame(e.target.value)}>
-          <option value="orbit">Orbit Relay</option><option value="classic">Classic</option></select></label>
-        <p>{game === "orbit" ? "Pilots fly independently. Each correct answer unlocks a decision: bank two stars or charge the next answer for four. Most stars wins." : "Everyone answers together against the clock. The answer is revealed when the question closes."}</p>
-        <label className="field">Questions to play<input className="input" type="number" min={1} max={row.questionCount} value={length}
+      {setup?.id === row.id && <form className="deck-panel" onSubmit={e => { e.preventDefault(); void launch(row.id); }}>
+        <fieldset className="mode-picker"><legend>Choose your game</legend>
+          {GAMES.map(({ id, name, icon: Icon, about }) => <label key={id} className="mode-option">
+            <input type="radio" name="game" value={id} checked={game === id} onChange={() => setGame(id)} />
+            <strong className="with-icon"><Icon size={20} aria-hidden="true" />{name}</strong><small>{about}</small></label>)}
+        </fieldset>
+        <label className="field short-field">Questions to play<input className="input" type="number" required min={1} max={row.questionCount} value={length || ""}
           onChange={e => setLength(Number(e.target.value))} /></label>
-        <div className="quiz-actions"><button className="btn btn-primary" disabled={hosting || length < 1 || length > row.questionCount} onClick={() => void launch(row.id)}>Open lobby</button>
-        <button className="btn btn-ghost" onClick={() => setSetup(undefined)}>Cancel</button></div>
-      </section>}
+        <div className="quiz-actions"><button className="btn btn-primary" disabled={hosting}>Open lobby</button>
+          <button type="button" className="btn btn-ghost" onClick={() => setSetup(undefined)}>Cancel</button></div>
+      </form>}
     </article>)}
   </div></main>;
 }
@@ -82,7 +106,10 @@ function QuizEditor({ id }: { id?: string }) {
   const [revision, setRevision] = useState<number>();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  // The first save moves to the deck's own address, which starts this editor afresh.
+  const [saved, setSaved] = useState(useLocation().state?.saved === true);
+  const dirty = useRef(false);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty.current && currentLocation.pathname !== nextLocation.pathname);
   const [notes, setNotes] = useState("");
   const [level, setLevel] = useState("Medium");
   const [count, setCount] = useState(5);
@@ -98,7 +125,14 @@ function QuizEditor({ id }: { id?: string }) {
     return () => { active = false; };
   }, [id]);
 
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => { if (dirty.current) event.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
+
   function change(next: QuizDraft) {
+    dirty.current = true;
     setDraft(next);
     setSaved(false);
   }
@@ -142,23 +176,26 @@ function QuizEditor({ id }: { id?: string }) {
       setDraft({ ...draft, status });
       setRevision(result.revision);
       setSaved(true);
-      if (!id) navigate("/quizzes/" + result.id, { replace: true });
+      dirty.current = false;
+      if (!id) navigate("/quizzes/" + result.id, { replace: true, state: { saved: true } });
     } catch (e) { setError(message(e)); }
     finally { setSaving(false); }
   }
 
+  const live = draft.status === "published";
+  const title = id ? (live ? "Edit published deck" : "Edit draft deck") : ai ? "Generate with AI" : "New deck";
+  usePageTitle(title);
   return <main className="page-main"><div className="page-container quiz-stack">
-    <Link to="/quizzes">← My decks</Link>
-    <h1 className="page-title">{preview ? draft.title : id ? (draft.status === "published" ? "Edit published deck" : "Edit draft deck") : ai ? "Generate with AI" : "New deck"}</h1>
-    {error && <p className="banner banner-error" role="alert">{error}</p>}
-    {id && !revision ? !error && <p>Loading draft…</p> : preview ?
+    <Link className="text-link with-icon" to="/quizzes"><ArrowLeft size={18} aria-hidden="true" />My decks</Link>
+    <h1 className="page-title">{preview ? draft.title : title}</h1>
+    {id && !revision ? error ? <p className="banner banner-error" role="alert">{error}</p> : <p className="muted" role="status">Loading the deck…</p> : preview ?
       <Preview draft={draft} close={() => setPreview(false)} /> :
-      <form onSubmit={submit}>
+      <form onSubmit={submit} noValidate>
         <fieldset disabled={saving || generating} className="quiz-stack quiz-fields">
-          <label className="field">Deck name<input className="input" required value={draft.title}
+          <label className="field">Deck name<input className="input" required maxLength={120} value={draft.title}
             onChange={e => change({ ...draft, title: e.target.value })} /></label>
           <details className="card" open={ai || undefined}>
-            <summary>Generate with AI</summary>
+            <summary><Sparkles size={18} aria-hidden="true" />Generate with AI</summary>
             <div className="quiz-stack">
               <label className="field">Source material<textarea className="textarea" maxLength={12000} value={notes} placeholder="Paste anything to make questions from: docs, an article, your own notes."
                 onChange={e => setNotes(e.target.value)} /></label>
@@ -170,47 +207,47 @@ function QuizEditor({ id }: { id?: string }) {
                 </select></label>
               </div>
               <small>Your source material is sent to the configured AI provider. Review each answer against its excerpt before publishing.</small>
-              <button type="button" className="btn btn-secondary" disabled={!notes.trim() || !level.trim()} onClick={() => void generate()}>
-                Generate questions</button>
+              <div><button type="button" className="btn btn-secondary" disabled={!notes.trim() || !level.trim()} onClick={() => void generate()}>
+                {generating ? "Generating…" : "Generate questions"}</button></div>
             </div>
           </details>
-          {generating && <p role="status">Generating questions…</p>}
-          {draft.questions.map((q, index) => <section className="card quiz-stack" key={index}>
+          {draft.questions.map((q, index) => <section className="card quiz-stack" key={index} aria-label={"Question " + (index + 1)}>
             <div className="quiz-bar"><h2 className="card-title">Question {index + 1}</h2>
               <div className="quiz-actions">
-                <button type="button" className="btn btn-ghost" disabled={!index} onClick={() => move(index, -1)}>Move up</button>
-                <button type="button" className="btn btn-ghost" disabled={index === draft.questions.length - 1} onClick={() => move(index, 1)}>Move down</button>
-                <button type="button" className="btn btn-ghost" onClick={() => change({ ...draft, questions: draft.questions.filter((_, i) => i !== index) })}>Remove</button>
+                <button type="button" className="btn btn-ghost" aria-label="Move up" title="Move up" disabled={!index} onClick={() => move(index, -1)}><ArrowUp size={18} aria-hidden="true" /></button>
+                <button type="button" className="btn btn-ghost" aria-label="Move down" title="Move down" disabled={index === draft.questions.length - 1} onClick={() => move(index, 1)}><ArrowDown size={18} aria-hidden="true" /></button>
+                <button type="button" className="btn btn-ghost" onClick={() => change({ ...draft, questions: draft.questions.filter((_, i) => i !== index) })}><Trash2 size={16} aria-hidden="true" />Remove</button>
               </div></div>
-            <label className="field">Question text<textarea className="textarea" required value={q.text}
+            <label className="field">Question text<textarea className="textarea" required maxLength={600} value={q.text}
               onChange={e => updateQuestion(index, { ...q, text: e.target.value })} /></label>
-            <div className="form-row-2">{q.options.map((option, i) => <label key={i} className="field">Choice {i + 1}
-              <input className="input" required value={option} onChange={e => {
-                const options: NewQuestionPayload["options"] = [...q.options];
-                options[i] = e.target.value;
-                updateQuestion(index, { ...q, options });
-              }} /></label>)}</div>
-            <label className="field">Correct answer<select className="select" value={q.answerIndex}
-              onChange={e => updateQuestion(index, { ...q, answerIndex: Number(e.target.value) })}>
-              {q.options.map((_, i) => <option key={i} value={i}>Choice {i + 1}</option>)}
-            </select></label>
+            <ChoiceFields name={String(index)} question={q} change={next => updateQuestion(index, next)} />
             {q.excerpt && <aside className="quiz-stack">
               <label className="field">Answer explanation<textarea className="textarea" value={q.explanation || ""}
                 onChange={e => updateQuestion(index, { ...q, explanation: e.target.value })} /></label>
               <div><strong>Supporting excerpt</strong><blockquote>{q.excerpt}</blockquote></div>
-              <button type="button" className="btn btn-secondary" onClick={() => void generate(index)}>Regenerate this question</button>
+              <div><button type="button" className="btn btn-secondary" onClick={() => void generate(index)}>Regenerate this question</button></div>
             </aside>}
           </section>)}
-          <div className="quiz-actions">
-            <button type="button" className="btn btn-secondary" onClick={() => change({ ...draft, questions: [...draft.questions, blankQuestion()] })}>Add question</button>
-            <button type="submit" className="btn btn-primary">{saving ? "Saving…" : "Save draft"}</button>
-            <button type="submit" value="publish" className="btn btn-primary" disabled={!draft.questions.length}>
-              {draft.status === "published" ? "Update published deck" : "Publish deck"}</button>
-            <button type="submit" value="preview" className="btn btn-secondary" disabled={!draft.questions.length}>Preview as player</button>
+          <button type="button" className="add-question" disabled={draft.questions.length >= 100}
+            onClick={() => change({ ...draft, questions: [...draft.questions, blankQuestion()] })}><Plus size={20} aria-hidden="true" />Add question</button>
+          <div className="save-bar">
+            {error ? <p className="save-note is-error" role="alert">{error}</p>
+              : <p className="save-note" role="status">{generating ? "Generating questions…" : saving ? "Saving…"
+                : saved ? (live ? "Deck published." : "Draft saved.") : dirty.current ? "Unsaved changes" : ""}</p>}
+            <div className="quiz-actions">
+              <button type="submit" value="preview" className="btn btn-ghost" disabled={!draft.questions.length}>Preview as player</button>
+              <button type="submit" value="draft" className="btn btn-secondary">{live ? "Move back to draft" : "Save draft"}</button>
+              <button type="submit" value="publish" className="btn btn-primary" disabled={!draft.questions.length}>
+                {live ? "Update published deck" : "Publish deck"}</button>
+            </div>
           </div>
-          {saved && <p role="status">{draft.status === "published" ? "Deck published." : "Draft saved."}</p>}
         </fieldset>
       </form>}
+    {blocker.state === "blocked" && <div className="leave-bar" role="alertdialog" aria-label="Unsaved changes">
+      <p><strong>Leave without saving?</strong> Your changes to this deck will be lost.</p>
+      <div className="quiz-actions"><button type="button" className="btn btn-primary" autoFocus onClick={() => blocker.reset()}>Keep editing</button>
+        <button type="button" className="btn btn-danger" onClick={() => blocker.proceed()}>Leave</button></div>
+    </div>}
   </div></main>;
 }
 
@@ -219,15 +256,15 @@ function Preview({ draft, close }: { draft: QuizDraft; close: () => void }) {
   const [choice, setChoice] = useState<number>();
   const q = draft.questions[index];
   return <section className="card quiz-stack">
-    <div className="quiz-bar"><span>Player preview</span><button className="btn btn-ghost" onClick={close}>Back to editor</button></div>
+    <div className="quiz-bar"><span className="muted">Player preview</span><button type="button" className="btn btn-ghost" onClick={close}>Back to editor</button></div>
     {q ? <>
-      <span>Question {index + 1} of {draft.questions.length}</span>
+      <strong>Question {index + 1} of {draft.questions.length}</strong>
       <h2 className="question-text">{q.text}</h2>
-      <div className="options-grid">{q.options.map((option, i) => <button key={i} className="option-btn"
-        disabled={choice !== undefined} onClick={() => setChoice(i)}>{option}</button>)}</div>
-      {choice !== undefined && <><p role="status">{choice === q.answerIndex ? "Correct!" : "Correct answer: " + q.options[q.answerIndex]}</p>
-        <button className="btn btn-primary" onClick={() => { setIndex(index + 1); setChoice(undefined); }}>
-          {index + 1 === draft.questions.length ? "Finish preview" : "Next question"}</button></>}
+      <AnswerTiles options={q.options} picked={choice} answerIndex={choice === undefined ? undefined : q.answerIndex} onPick={setChoice} />
+      {choice !== undefined && <><p role="status" className={"banner " + (choice === q.answerIndex ? "banner-success" : "banner-error")}>
+        {choice === q.answerIndex ? "Correct!" : "Correct answer: " + q.options[q.answerIndex]}</p>
+        <div><button type="button" className="btn btn-primary" onClick={() => { setIndex(index + 1); setChoice(undefined); }}>
+          {index + 1 === draft.questions.length ? "Finish preview" : "Next question"}</button></div></>}
     </> : <h2 className="card-title">Preview complete</h2>}
   </section>;
 }

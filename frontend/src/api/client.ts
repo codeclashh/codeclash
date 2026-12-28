@@ -11,6 +11,8 @@ import type {
 } from "../types";
 import {
   mockCreateQuestion,
+  mockDeleteQuestion,
+  mockFetchAddedQuestions,
   mockFetchCacheStats,
   mockFetchLeaderboard,
   mockFetchNextQuestion,
@@ -40,11 +42,9 @@ export class ApiError extends Error {
 
 type TokenGetter = () => string | null;
 type TokenSetter = (token: string | null) => void;
-type CacheStatusListener = (status: Exclude<CacheStatus, null>) => void;
 
 let getToken: TokenGetter = () => null;
 let setToken: TokenSetter = () => {};
-let onCacheStatus: CacheStatusListener = () => {};
 
 let cachedCsrfToken: string | null = null;
 let refreshInFlight: Promise<string | null> | null = null;
@@ -57,8 +57,13 @@ export function configureApiAuth(
   setToken = setter;
 }
 
-export function setCacheStatusListener(listener: CacheStatusListener): void {
-  onCacheStatus = listener;
+// fetch rejects with wording that differs by browser, so replace it with something useful.
+async function send(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(API_BASE_URL + path, { ...init, credentials: "include" });
+  } catch {
+    throw new ApiError(0, "Can’t reach the game server. Check your connection and try again.");
+  }
 }
 
 export function clearCsrfToken(): void {
@@ -67,10 +72,7 @@ export function clearCsrfToken(): void {
 
 async function getCsrfToken(): Promise<string> {
   if (cachedCsrfToken) return cachedCsrfToken;
-  const res = await fetch(`${API_BASE_URL}/api/csrf`, {
-    method: "GET",
-    credentials: "include",
-  });
+  const res = await send("/api/csrf", { method: "GET" });
   if (!res.ok) {
     throw new ApiError(res.status, "Failed to fetch CSRF token");
   }
@@ -94,14 +96,15 @@ export async function refreshSession(): Promise<{
     return refreshed;
   }
 
-  const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
-    method: "POST",
-    credentials: "include",
-  });
-  if (!res.ok) {
+  // Each refresh token works once, so tabs opened together take turns instead of ending the session.
+  const refresh = () => send("/auth/refresh", { method: "POST" });
+  const res = await (navigator.locks ? navigator.locks.request("trivia.refresh", refresh) : refresh());
+  // Only a 401 means signed out. Anything else is the server having a bad moment.
+  if (res.status === 401) {
     setToken(null);
     return null;
   }
+  if (!res.ok) throw new ApiError(res.status, await parseErrorMessage(res));
 
   const data = (await res.json()) as { accessToken?: string; user?: AuthUser };
   if (!data.accessToken) {
@@ -147,12 +150,7 @@ async function apiFetch(
     headers.set("X-CSRF-Token", csrfToken);
   }
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    method,
-    headers,
-    credentials: "include",
-  });
+  const res = await send(path, { ...options, method, headers });
 
   if (res.status === 403 && isMutating && !hasRetried && !path.startsWith("/auth/")) {
     const reason = await parseErrorMessage(res.clone());
@@ -196,10 +194,7 @@ export async function logoutSession(): Promise<void> {
     return;
   }
   try {
-    await fetch(`${API_BASE_URL}/auth/logout`, {
-      method: "POST",
-      credentials: "include",
-    });
+    await send("/auth/logout", { method: "POST" });
   } catch {
     // Best-effort server logout
   }
@@ -210,13 +205,11 @@ export async function fetchNextQuestion(deck?: string, after?: string): Promise<
   cacheStatus: CacheStatus;
 }> {
   if (USE_MOCK) {
-    const result = await mockFetchNextQuestion();
-    onCacheStatus(result.cacheStatus);
-    return result;
+    return mockFetchNextQuestion();
   }
 
-  const query = deck ? "?" + new URLSearchParams(after ? { deck, after } : { deck }) : "";
-  const res = await apiFetch("/api/questions/next" + query);
+  const query = new URLSearchParams({ ...(deck && { deck }), ...(after && { after }) });
+  const res = await apiFetch("/api/questions/next?" + query);
   if (!res.ok) {
     throw new ApiError(res.status, await parseErrorMessage(res));
   }
@@ -224,9 +217,6 @@ export async function fetchNextQuestion(deck?: string, after?: string): Promise<
   const rawHeader = res.headers.get("X-Cache")?.toUpperCase();
   const cacheStatus: CacheStatus =
     rawHeader === "HIT" || rawHeader === "MISS" ? rawHeader : null;
-  if (cacheStatus) {
-    onCacheStatus(cacheStatus);
-  }
 
   const question = (await res.json()) as Question;
   return { question, cacheStatus };
@@ -277,6 +267,19 @@ export async function createQuestion(
     throw new ApiError(res.status, await parseErrorMessage(res));
   }
   return (await res.json()) as CreatedQuestion;
+}
+
+export async function fetchAddedQuestions(): Promise<CreatedQuestion[]> {
+  if (USE_MOCK) return mockFetchAddedQuestions();
+  const res = await apiFetch("/api/admin/questions");
+  if (!res.ok) throw new ApiError(res.status, await parseErrorMessage(res));
+  return (await res.json()) as CreatedQuestion[];
+}
+
+export async function deleteQuestion(id: string): Promise<void> {
+  if (USE_MOCK) return mockDeleteQuestion(id);
+  const res = await apiFetch("/api/admin/questions/" + encodeURIComponent(id), { method: "DELETE" });
+  if (!res.ok) throw new ApiError(res.status, await parseErrorMessage(res));
 }
 
 export async function fetchCacheStats(): Promise<CacheStats> {

@@ -10,6 +10,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.2",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/source-code-pro": "^6.0.2",
     "lucide-react": "^0.469.0",
     "qrcode.react": "^4.2.0",
     "react": "^18.3.1",

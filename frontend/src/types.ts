@@ -14,6 +14,7 @@ export interface Question {
   text: string;
   options: [string, string, string, string] | string[];
   deadline: number;
+  serverTime?: number;
 }
 
 export interface AnswerResult {
@@ -23,6 +24,8 @@ export interface AnswerResult {
 }
 
 export interface LeaderboardEntry {
+  rank: number;
+  you: boolean;
   name: string;
   score: number;
 }
