@@ -23,7 +23,7 @@ quizzesRouter.get("/quizzes/:id", (req, res) => {
   const row = database().prepare("SELECT id, title, status, questions, revision FROM quizzes WHERE id = ? AND owner = ?")
     .get(String(req.params.id), req.user!.sub);
   if (!row) {
-    res.status(404).json({ error: "Quiz not found" });
+    res.status(404).json({ error: "Deck not found" });
     return;
   }
   res.json({ ...row, questions: JSON.parse(String(row.questions)) });
@@ -39,11 +39,11 @@ import type { Request, Response } from "express";
 function save(req: Request, res: Response) {
   const { title, questions, revision, status = "draft" } = req.body ?? {};
   if ((status !== "draft" && status !== "published") || (status === "published" && !questions?.length)) {
-    res.status(400).json({ error: "A published quiz needs at least one question." });
+    res.status(400).json({ error: "A published deck needs at least one question." });
     return;
   }
   if (!nonempty(title) || !Array.isArray(questions) || !questions.every(validQuestion)) {
-    res.status(400).json({ error: "Enter a title and complete all four choices for each question." });
+    res.status(400).json({ error: "Enter a deck name and complete all four choices for each question." });
     return;
   }
   const data = JSON.stringify(questions.map(({ text, options, answerIndex, explanation, excerpt }) => ({ text, options, answerIndex, explanation, excerpt })));
@@ -56,7 +56,7 @@ function save(req: Request, res: Response) {
   }
   const id = String(req.params.id);
   if (!Number.isSafeInteger(revision)) {
-    res.status(400).json({ error: "Missing quiz revision" });
+    res.status(400).json({ error: "Missing deck revision" });
     return;
   }
   const update = database().prepare(`UPDATE quizzes SET title = ?, questions = ?, status = ?, revision = revision + 1
@@ -66,7 +66,7 @@ function save(req: Request, res: Response) {
     return;
   }
   const exists = database().prepare("SELECT id FROM quizzes WHERE id = ? AND owner = ?").get(id, owner);
-  res.status(exists ? 409 : 404).json({ error: exists ? "This draft changed in another tab. Reopen it before saving." : "Quiz not found" });
+  res.status(exists ? 409 : 404).json({ error: exists ? "This draft changed in another tab. Reopen it before saving." : "Deck not found" });
 }
 quizzesRouter.post("/quizzes", save);
 quizzesRouter.put("/quizzes/:id", save);

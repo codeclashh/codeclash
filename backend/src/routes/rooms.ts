@@ -52,10 +52,10 @@ function view(room: Room, player?: string) {
 }
 
 roomsRouter.post("/rooms", requireAuth, (req, res) => {
-  if (typeof req.body?.quizId !== "string") { res.status(400).json({ error: "Choose a quiz." }); return; }
+  if (typeof req.body?.quizId !== "string") { res.status(400).json({ error: "Choose a deck." }); return; }
   const quiz = database().prepare("SELECT title, questions FROM quizzes WHERE id = ? AND owner = ? AND status = 'published'")
     .get(req.body.quizId, req.user!.sub);
-  if (!quiz) { res.status(404).json({ error: "Choose one of your published quizzes." }); return; }
+  if (!quiz) { res.status(404).json({ error: "Choose one of your published decks." }); return; }
   const game = req.body.game ?? "classic";
   const all: RoundQuestion[] = JSON.parse(String(quiz.questions));
   const length = req.body.length ?? all.length;
@@ -70,7 +70,7 @@ roomsRouter.post("/rooms", requireAuth, (req, res) => {
       return;
     }
   }
-  res.status(503).json({ error: "Could not allocate a room. Try again." });
+  res.status(503).json({ error: "Could not open a lobby. Try again." });
 });
 
 roomsRouter.post("/rooms/:code/join", (req, res) => {
@@ -84,7 +84,7 @@ roomsRouter.post("/rooms/:code/join", (req, res) => {
     SELECT ?, code, ?, ? FROM rooms WHERE code = ? AND round = -1 AND mode = 'live'`).run(randomUUID(), nickname.trim(), token, code);
   if (!result.changes) {
     const room = readRoom(code);
-    res.status(404).json({ error: room ? "This lobby has closed. Ask your teacher for a new room code." : "Room not found. Check the six digits on your teacher’s screen." });
+    res.status(404).json({ error: room ? "This lobby has closed. Ask the host for a new game code." : "Match not found. Check the six digits on the host’s screen." });
     return;
   }
   res.status(201).json({ token });
@@ -93,7 +93,7 @@ roomsRouter.post("/rooms/:code/join", (req, res) => {
 function hostRoom(req: Request, res: Response) {
   const room = readRoom(String(req.params.code));
   if (room?.owner === req.user!.sub) return room;
-  res.status(404).json({ error: "Hosted room not found." });
+  res.status(404).json({ error: "Hosted match not found." });
 }
 roomsRouter.get("/rooms/:code/host", requireAuth, (req, res) => {
   const room = hostRoom(req, res);
@@ -108,13 +108,13 @@ roomsRouter.post("/rooms/:code/advance", requireAuth, (req, res) => {
   const room = hostRoom(req, res);
   if (!room) return;
   if (req.body?.round !== room.round || room.round >= room.questions.length) {
-    res.status(409).json({ error: "The room has already advanced." }); return;
+    res.status(409).json({ error: "The match has already moved on." }); return;
   }
   const round = room.game === "orbit" && room.round === 0 ? room.questions.length : room.round + 1;
   const deadline = room.game === "classic" && round < room.questions.length ? Date.now() + QUESTION_WINDOW_MS : 0;
   const update = database().prepare("UPDATE rooms SET round = ?, deadline = ? WHERE code = ? AND round = ?")
     .run(round, deadline, room.code, room.round);
-  if (!update.changes) { res.status(409).json({ error: "The room has already advanced." }); return; }
+  if (!update.changes) { res.status(409).json({ error: "The match has already moved on." }); return; }
   res.json(view({ ...room, round, deadline }));
 });
 
@@ -123,7 +123,7 @@ function participant(req: Request, res: Response) {
   const player = database().prepare("SELECT id FROM room_players WHERE code = ? AND token = ?")
     .get(code, req.header("X-Player-Token") || "");
   const room = readRoom(code);
-  if (!room || !player) { res.status(403).json({ error: "Join this room to play." }); return; }
+  if (!room || !player) { res.status(403).json({ error: "Join this match to play." }); return; }
   return { room, player: String(player.id) };
 }
 roomsRouter.get("/rooms/:code/player", (req, res) => {

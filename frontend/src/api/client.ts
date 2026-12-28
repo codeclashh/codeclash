@@ -298,7 +298,7 @@ async function quizRequest<T>(path: string, options?: RequestInit): Promise<T> {
 
 function mockLibrary() {
   const user = mockRefresh()?.user;
-  if (!user) throw new Error("Sign in to access quizzes.");
+  if (!user) throw new Error("Sign in to access your decks.");
   const key = "codeclash.quizzes." + user.sub;
   const quizzes: SavedQuiz[] = JSON.parse(localStorage.getItem(key) || "[]");
   return { key, quizzes };
@@ -312,7 +312,7 @@ export async function listQuizzes(): Promise<QuizSummary[]> {
 export async function loadQuiz(id: string): Promise<SavedQuiz> {
   if (USE_MOCK) {
     const quiz = mockLibrary().quizzes.find(q => q.id === id);
-    if (!quiz) throw new Error("Quiz not found");
+    if (!quiz) throw new Error("Deck not found");
     return quiz;
   }
   return quizRequest("/" + encodeURIComponent(id));

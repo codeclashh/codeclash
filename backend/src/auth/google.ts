@@ -74,7 +74,7 @@ authRouter.get("/options", (req, res) => {
 
 authRouter.post("/preview", csrfProtection, async (req, res) => {
   if (!localPreviewAvailable(req)) { res.sendStatus(404); return; }
-  const user: TokenPayload = { sub: "preview-" + crypto.randomUUID(), name: "Preview teacher", role: "user" };
+  const user: TokenPayload = { sub: "preview-" + crypto.randomUUID(), name: "Preview host", role: "user" };
   try {
     const token = await issueRefreshToken(user);
     const sample = [

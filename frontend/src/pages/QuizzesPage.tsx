@@ -29,20 +29,20 @@ export function QuizLibrary() {
     return () => { active = false; };
   }, []);
   return <main className="page-main"><div className="page-container quiz-stack">
-    <header className="quiz-bar"><h1 className="page-title">My quizzes</h1>
-      <Link to="/reports">Reports</Link><Link className="btn btn-primary" to="/quizzes/new?ai=1">Create with AI</Link><Link to="/quizzes/new">Write manually</Link></header>
+    <header className="quiz-bar"><h1 className="page-title">My decks</h1>
+      <Link to="/reports">Match history</Link><Link className="btn btn-primary" to="/quizzes/new?ai=1">Generate with AI</Link><Link to="/quizzes/new">Build by hand</Link></header>
     {error && <p role="alert">{error}</p>}
-    {!error && !rows && <p>Loading quizzes…</p>}
-    {rows?.length === 0 && <p className="card">Create your first quiz to start adding questions.</p>}
+    {!error && !rows && <p>Loading decks…</p>}
+    {rows?.length === 0 && <p className="card">Build your first deck to start a match.</p>}
     {rows?.map(row => <article className="card quiz-bar" key={row.id}>
       <Link className="quiz-link" to={"/quizzes/" + row.id}><strong>{row.title}</strong></Link><span>{row.status === "published" ? "Published" : "Draft"} · {row.questionCount} questions</span>
-      {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => { setSetup(row); setLength(row.questionCount); }}>Host live</button>}
-      {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => void launch(row.id, true)}>Assign practice</button>}
+      {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => { setSetup(row); setLength(row.questionCount); }}>Host match</button>}
+      {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => void launch(row.id, true)}>Challenge a friend</button>}
       {setup?.id === row.id && <section className="mission-setup quiz-stack">
         <h2>Choose your game</h2>
         <label className="field">Game mode<select className="select" value={game} onChange={e => setGame(e.target.value)}>
-          <option value="orbit">Orbit Relay</option><option value="classic">Timed quiz</option></select></label>
-        <p>{game === "orbit" ? "Pilots fly independently. Each correct answer unlocks a decision: bank two stars or charge the next answer for four. Most stars wins." : "Everyone answers together. The host advances each timed question."}</p>
+          <option value="orbit">Orbit Relay</option><option value="classic">Classic</option></select></label>
+        <p>{game === "orbit" ? "Pilots fly independently. Each correct answer unlocks a decision: bank two stars or charge the next answer for four. Most stars wins." : "Everyone answers together against the clock. The answer is revealed when the question closes."}</p>
         <label className="field">Questions to play<input className="input" type="number" min={1} max={row.questionCount} value={length}
           onChange={e => setLength(Number(e.target.value))} /></label>
         <div className="quiz-actions"><button className="btn btn-primary" disabled={hosting || length < 1 || length > row.questionCount} onClick={() => void launch(row.id)}>Open lobby</button>
@@ -67,7 +67,7 @@ function QuizEditor({ id }: { id?: string }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [notes, setNotes] = useState("");
-  const [level, setLevel] = useState("Middle school");
+  const [level, setLevel] = useState("Medium");
   const [count, setCount] = useState(5);
   const [generating, setGenerating] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -92,7 +92,7 @@ function QuizEditor({ id }: { id?: string }) {
     const current = index === undefined ? undefined : draft.questions[index];
     const source = notes.trim() || current?.excerpt;
     if (!source || !level.trim()) {
-      setError("Enter lesson notes and a learner level before generating.");
+      setError("Enter source material and a difficulty before generating.");
       return;
     }
     setGenerating(true);
@@ -131,28 +131,28 @@ function QuizEditor({ id }: { id?: string }) {
   }
 
   return <main className="page-main"><div className="page-container quiz-stack">
-    <Link to="/quizzes">← My quizzes</Link>
-    <h1 className="page-title">{preview ? draft.title : id ? (draft.status === "published" ? "Edit published quiz" : "Edit draft") : ai ? "Create with AI" : "New quiz"}</h1>
+    <Link to="/quizzes">← My decks</Link>
+    <h1 className="page-title">{preview ? draft.title : id ? (draft.status === "published" ? "Edit published deck" : "Edit draft deck") : ai ? "Generate with AI" : "New deck"}</h1>
     {error && <p className="banner banner-error" role="alert">{error}</p>}
     {id && !revision ? !error && <p>Loading draft…</p> : preview ?
       <Preview draft={draft} close={() => setPreview(false)} /> :
       <form onSubmit={submit}>
         <fieldset disabled={saving || generating} className="quiz-stack quiz-fields">
-          <label className="field">Quiz title<input className="input" required value={draft.title}
+          <label className="field">Deck name<input className="input" required value={draft.title}
             onChange={e => change({ ...draft, title: e.target.value })} /></label>
           <details className="card" open={ai || undefined}>
-            <summary>Generate from lesson notes</summary>
+            <summary>Generate with AI</summary>
             <div className="quiz-stack">
-              <label className="field">Lesson notes<textarea className="textarea" maxLength={12000} value={notes}
+              <label className="field">Source material<textarea className="textarea" maxLength={12000} value={notes} placeholder="Paste anything to make questions from: docs, an article, your own notes."
                 onChange={e => setNotes(e.target.value)} /></label>
               <div className="form-row-2">
-                <label className="field">Learner level<input className="input" maxLength={80} value={level}
+                <label className="field">Difficulty<input className="input" maxLength={80} value={level}
                   onChange={e => setLevel(e.target.value)} /></label>
                 <label className="field">Question count<select className="select" value={count} onChange={e => setCount(Number(e.target.value))}>
                   {Array.from({ length: 10 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
                 </select></label>
               </div>
-              <small>Your notes are sent to the configured AI provider. Review each answer against its excerpt before publishing.</small>
+              <small>Your source material is sent to the configured AI provider. Review each answer against its excerpt before publishing.</small>
               <button type="button" className="btn btn-secondary" disabled={!notes.trim() || !level.trim()} onClick={() => void generate()}>
                 Generate questions</button>
             </div>
@@ -188,10 +188,10 @@ function QuizEditor({ id }: { id?: string }) {
             <button type="button" className="btn btn-secondary" onClick={() => change({ ...draft, questions: [...draft.questions, blankQuestion()] })}>Add question</button>
             <button type="submit" className="btn btn-primary">{saving ? "Saving…" : "Save draft"}</button>
             <button type="submit" value="publish" className="btn btn-primary" disabled={!draft.questions.length}>
-              {draft.status === "published" ? "Update published quiz" : "Publish quiz"}</button>
-            <button type="submit" value="preview" className="btn btn-secondary" disabled={!draft.questions.length}>Preview as student</button>
+              {draft.status === "published" ? "Update published deck" : "Publish deck"}</button>
+            <button type="submit" value="preview" className="btn btn-secondary" disabled={!draft.questions.length}>Preview as player</button>
           </div>
-          {saved && <p role="status">{draft.status === "published" ? "Quiz published." : "Draft saved."}</p>}
+          {saved && <p role="status">{draft.status === "published" ? "Deck published." : "Draft saved."}</p>}
         </fieldset>
       </form>}
   </div></main>;
@@ -202,7 +202,7 @@ function Preview({ draft, close }: { draft: QuizDraft; close: () => void }) {
   const [choice, setChoice] = useState<number>();
   const q = draft.questions[index];
   return <section className="card quiz-stack">
-    <div className="quiz-bar"><span>Student preview</span><button className="btn btn-ghost" onClick={close}>Back to editor</button></div>
+    <div className="quiz-bar"><span>Player preview</span><button className="btn btn-ghost" onClick={close}>Back to editor</button></div>
     {q ? <>
       <span>Question {index + 1} of {draft.questions.length}</span>
       <h2 className="question-text">{q.text}</h2>
