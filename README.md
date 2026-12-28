@@ -13,7 +13,9 @@ docker compose up -d redis  # Redis on :6379
 (cd frontend && npm ci && npm run dev)   # http://localhost:5173
 ```
 
-Full stack in Docker (once the Dockerfiles exist): `docker compose --profile full up --build`.
+The API reads `backend/.env` first, then the `.env` in the repository root. It will not start without `JWT_SECRET`.
+
+Full stack in Docker: `docker compose --profile full up --build`. `GET /health` reports whether the API is up.
 
 Tests: `cd backend && npm test` (needs Redis running). Repo checks: `./scripts/check-repo.sh`.
 
@@ -30,7 +32,8 @@ Tests: `cd backend && npm test` (needs Redis running). Repo checks: `./scripts/c
 - **CORS:** strict allow-list, only `FRONTEND_ORIGIN`, credentials enabled.
 - **Dependency scan:** `npm audit --audit-level=high` in CI + weekly Dependabot.
 - **Secret scan:** gitleaks in CI, `.env` git-ignored, `.env.example` has names only.
-- **Refresh rotation:** every `/auth/refresh` issues a new refresh token and invalidates the old one.
+- **Refresh rotation:** every `/auth/refresh` issues a new refresh token and invalidates the old one. Tabs in one browser take turns, so opening several does not sign you out.
+- **Deployment:** session cookies are `SameSite=Lax`, so serve the frontend and the API from the same site (for example `play.example.com` and `api.example.com`).
 
 ## Repo checks (secrets)
 ```bash
@@ -44,7 +47,7 @@ gitleaks detect --source . --no-banner       # or: docker run --rm -v "$PWD:/rep
 2. (0:20) Start a question; answer before the countdown ends and show the points awarded and leaderboard.
 3. (0:50) Open DevTools > Network on `/api/questions/next`: first call `X-Cache: MISS`, reload, `X-Cache: HIT`; show `/api/cache-stats`.
 4. (1:10) Visit `/admin` as the user: blocked (403 / redirect).
-5. (1:25) Log out, log in as an admin (listed in `ADMIN_EMAILS`), add a question via the admin page.
+5. (1:25) Log out, log in as an admin (listed in `ADMIN_EMAILS`), add a question via the admin page, then delete it.
 6. (1:45) Open the GitHub **Actions** tab: show the green CI run (build-test + security).
 
 ### Decks
@@ -69,7 +72,9 @@ After each question players see their rank, how far behind the next player they 
 
 **Rematch:** both modes end on a podium. The host can select **Rematch** to open a new lobby with the same deck and settings. Players join it with one button and keep their nickname.
 
-**Leaderboard:** points from a finished Classic match are added to the global leaderboard for players who were signed in when they joined. Guests are not counted, because anyone can type any nickname, and neither is the host. An account counts once per match.
+**Nicknames:** a repeated nickname gets a number, so the second Sam becomes “Sam 2”.
+
+**Leaderboard:** points from a finished Classic match are added to the global leaderboard for players who were signed in when they joined. Guests are not counted, because anyone can type any nickname, and neither is the host. An account counts once per match. Scores belong to accounts, so players who share a name get separate rows, and your own row is shown even below the top ten.
 
 **Orbit Relay:** players advance independently. A correct answer lets them bank two stars or risk the move for a four-star bonus on their next correct response (the bonus expires if that response is wrong).
 
@@ -77,11 +82,11 @@ After each question players see their rank, how far behind the next player they 
 
 After a match, select **View match recap**, or open **My decks → Match history**. The host sees each player's choices, how often each option was picked, and how many answers were missing.
 
-Select **Challenge a friend** on a published deck and share the link from its recap. Friends enter a nickname and answer at their own pace. Refreshing the same tab resumes the attempt. Each challenge keeps a snapshot: edit and publish the source deck, then challenge again to share the updated questions.
+Select **Challenge a friend** on a published deck and share the link from its recap. In local development the link uses your network address, so it opens on other devices. Friends enter a nickname and answer at their own pace. Refreshing the same tab resumes the attempt. Each challenge keeps a snapshot: edit and publish the source deck, then challenge again to share the updated questions.
 
 ### Solo play
 
-**Play solo** asks timed questions from the built-in tech set, which counts on the leaderboard. Pick one of your published decks to practise it instead; those scores stay off the leaderboard. The correct answer is shown after each question. Questions that admins add are stored in the database.
+**Play solo** asks timed questions from the built-in tech set, which counts on the leaderboard. A round is ten questions, and skipping one counts as a miss. Pick one of your published decks to practise it instead; those scores stay off the leaderboard. The correct answer is shown after each question. Questions that admins add are stored in the database, and admins can delete them on the same page.
 
 Deleting a deck in **My decks** cannot be undone. Past match recaps and shared challenges keep their own copy of the questions.
 
