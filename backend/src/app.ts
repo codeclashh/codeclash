@@ -13,6 +13,10 @@ import { apiRouter } from "./routes";
 
 export const app = express();
 
+// Behind a hosting proxy every visitor shares the proxy's address unless Express is told how
+// many proxies to trust, and the per-address rate limits would then apply to everyone at once.
+if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY));
+
 app.use(helmetMiddleware);
 app.use((req, res, next) => {
   if (req.get("origin") === req.protocol + "://" + req.get("host")) return next();

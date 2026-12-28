@@ -2,6 +2,7 @@ import { flight, orbitMove } from "./orbit";
 import { networkInterfaces } from "node:os";
 import { randomInt, randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
+import { floodLimit, guessLimit, MAX_PLAYERS } from "../middleware/joinLimits";
 import { database } from "../database";
 import { verifyAccessToken } from "../auth/jwt";
 import { requireAuth } from "../middleware";
@@ -83,7 +84,7 @@ roomsRouter.post("/rooms", requireAuth, (req, res) => {
   res.status(201).json({ code });
 });
 
-roomsRouter.post("/rooms/:code/join", (req, res) => {
+roomsRouter.post("/rooms/:code/join", floodLimit, guessLimit, (req, res) => {
   const nickname = req.body?.nickname;
   if (typeof nickname !== "string" || !nickname.trim() || nickname.trim().length > 32) {
     res.status(400).json({ error: "Enter a nickname of 1–32 characters." }); return;
@@ -97,6 +98,8 @@ roomsRouter.post("/rooms/:code/join", (req, res) => {
   }
   const code = String(req.params.code);
   const token = randomUUID();
+  const seated = database().prepare("SELECT COUNT(*) AS total FROM room_players WHERE code = ?").get(code)!;
+  if (Number(seated.total) >= MAX_PLAYERS) { res.status(409).json({ error: "This lobby is full." }); return; }
   const result = database().prepare(`INSERT INTO room_players (id, code, nickname, token, account, account_name)
     SELECT ?, code, ?, ?, ?, ? FROM rooms WHERE code = ? AND round = -1 AND mode = 'live'`)
     .run(randomUUID(), nickname.trim(), token, account?.sub ?? null, account?.name ?? null, code);

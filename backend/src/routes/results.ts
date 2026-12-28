@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { database } from "../database";
+import { floodLimit } from "../middleware/joinLimits";
 import { requireAuth } from "../middleware";
 
 export const resultsRouter = Router();
@@ -64,7 +65,7 @@ function progress(task: Assignment, player: string) {
     question: q ? { text: q.text, options: q.options } : null };
 }
 
-resultsRouter.post("/rooms/practice/:code/start", (req, res) => {
+resultsRouter.post("/rooms/practice/:code/start", floodLimit, (req, res) => {
   const task = assignment(req, res);
   if (!task) return;
   const name = req.body?.nickname;
