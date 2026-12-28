@@ -63,6 +63,12 @@ With the backend connected, open **My decks** and choose **Host match** on a pub
 
 **Classic:** everyone answers the same question. It closes after 15 seconds, or sooner once every player has answered. Only then does the server send the correct answer, the number of picks for each choice and the round's points. The host advances to the next question after that. A correct answer earns 100 points plus up to 50 for speed.
 
+After each question players see their rank, how far behind the next player they are, and any streak of correct answers.
+
+**Rematch:** both modes end on a podium. The host can select **Rematch** to open a new lobby with the same deck and settings. Players join it with one button and keep their nickname.
+
+**Leaderboard:** points from a finished Classic match are added to the global leaderboard for players who were signed in when they joined. Guests are not counted, because anyone can type any nickname, and neither is the host. An account counts once per match.
+
 **Orbit Relay:** players advance independently. A correct answer lets them bank two stars or risk the move for a four-star bonus on their next correct response (the bonus expires if that response is wrong).
 
 ### Match recap and friend challenges

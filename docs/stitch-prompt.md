@@ -86,7 +86,7 @@ side scoreboard, and a "Next question" button that reads "Finish match" on the l
 
 ## Prompt 4: answer reveal
 
-The correct answer, pick counts and round points work today in classic mode. The streak, the distance to the next rank and the animated rank arrows **(need backend)** or extra frontend work.
+The correct answer, pick counts, round points, streak and distance to the next rank work today in classic mode. The animated rank arrows need extra frontend work.
 
 ```
 Same design system. The moment after a question closes.
@@ -123,7 +123,8 @@ stars, "6/10 answered" per lane, and a "Finish match" button. Must stay readable
 Same design system. End of match.
 A podium for 1st, 2nd and 3rd with nicknames and points, confetti, then the full ranking
 below with the current player highlighted.
-Host sees "Match recap" and "My decks". Player sees "Join another match".
+Host sees "Rematch", "Match recap" and "My decks". Player sees "Join the rematch" once
+the host starts one, and "Join another match".
 ```
 
 ## Prompt 7: solo play and leaderboard
