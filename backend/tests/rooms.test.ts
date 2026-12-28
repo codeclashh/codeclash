@@ -1,6 +1,7 @@
 import request from "supertest";
 import { expect, it, vi } from "vitest";
 import { bearer } from "./helpers";
+import { LEADERBOARD_KEY, redis } from "../src/cache/redis";
 import { app } from "../src/app";
 
 process.env.QUIZ_DB_PATH = ":memory:";
@@ -125,4 +126,86 @@ it("reveals as soon as everyone has answered and keeps earlier points while the 
   const open = (await host()).body;
   expect(open.reveal).toBeNull();
   expect(scores(open)).toEqual(afterFirst);
+});
+
+// Publishes a deck whose answers are all A, opens a classic lobby and returns helpers to play it.
+async function classicMatch(questionCount: number) {
+  const api = request(app);
+  const owner = bearer("user");
+  const questions = Array.from({ length: questionCount }, (_, i) => ({ text: "Q" + i, options: ["A", "B", "C", "D"], answerIndex: 0 }));
+  const quiz = await api.post("/api/quizzes").set("Authorization", owner).send({ title: "Race", questions, status: "published" });
+  const room = await api.post("/api/rooms").set("Authorization", owner).send({ quizId: quiz.body.id }).expect(201);
+  const code: string = room.body.code;
+  const path = "/api/rooms/" + code;
+  return {
+    api, owner, code, path,
+    join: (nickname: string, auth?: string) => {
+      const request = api.post(path + "/join");
+      return (auth ? request.set("Authorization", auth) : request).send({ nickname });
+    },
+    advance: (round: number) => api.post(path + "/advance").set("Authorization", owner).send({ round }).expect(200),
+    answer: (token: string, round: number, choice: number) =>
+      api.post(path + "/answer").set("X-Player-Token", token).send({ round, choice }).expect(200),
+    view: async (token: string) => (await api.get(path + "/player").set("X-Player-Token", token).expect(200)).body,
+  };
+}
+
+it("counts a streak of closed questions without giving away the open one", async () => {
+  const match = await classicMatch(3);
+  const ana = (await match.join("Ana").expect(201)).body.token;
+  const ben = (await match.join("Ben").expect(201)).body.token;
+  const streakOf = (body: { players: { nickname: string; streak: number }[] }) =>
+    Object.fromEntries(body.players.map(p => [p.nickname, p.streak]));
+  await match.advance(-1);
+  await match.answer(ana, 0, 0);
+  expect(streakOf(await match.view(ana))).toEqual({ Ana: 0, Ben: 0 });
+  await match.answer(ben, 0, 0);
+  expect(streakOf(await match.view(ana))).toEqual({ Ana: 1, Ben: 1 });
+  await match.advance(0);
+  await match.answer(ana, 1, 0);
+  expect(streakOf(await match.view(ana))).toEqual({ Ana: 1, Ben: 1 });
+  await match.answer(ben, 1, 3);
+  expect(streakOf(await match.view(ana))).toEqual({ Ana: 2, Ben: 0 });
+});
+
+it("moves players into one rematch lobby, once each, until it starts", async () => {
+  const match = await classicMatch(1);
+  const ana = (await match.join("Ana").expect(201)).body.token;
+  const ben = (await match.join("Ben").expect(201)).body.token;
+  const rematch = (auth = match.owner) => match.api.post(match.path + "/rematch").set("Authorization", auth).send({});
+  const follow = (token: string) => match.api.post(match.path + "/rematch/join").set("X-Player-Token", token).send({});
+  await match.advance(-1);
+  await rematch().expect(409);
+  await follow(ana).expect(409);
+  await match.advance(0);
+  await rematch(bearer("admin")).expect(404);
+  const { code } = (await rematch().expect(201)).body;
+  expect(code).not.toBe(match.code);
+  expect((await rematch().expect(200)).body.code).toBe(code);
+  expect((await match.view(ana)).nextCode).toBe(code);
+  const seat = (await follow(ana).expect(200)).body;
+  expect(seat.code).toBe(code);
+  expect((await follow(ana).expect(200)).body.token).toBe(seat.token);
+  const lobby = (await match.api.get("/api/rooms/" + code + "/player").set("X-Player-Token", seat.token).expect(200)).body;
+  expect(lobby).toMatchObject({ round: -1, total: 1, title: "Race" });
+  expect(lobby.players.map((p: { nickname: string }) => p.nickname)).toEqual(["Ana"]);
+  await match.api.post("/api/rooms/" + code + "/advance").set("Authorization", match.owner).send({ round: -1 }).expect(200);
+  await follow(ben).expect(409);
+});
+
+it("adds a finished match to the leaderboard for signed-in players only, never the host", async () => {
+  const record = vi.spyOn(redis, "zincrby").mockResolvedValue("0");
+  try {
+    const match = await classicMatch(1);
+    await match.join("Mallory", "Bearer not-a-token").expect(401);
+    const host = (await match.join("Host", match.owner).expect(201)).body.token;
+    const signedIn = (await match.join("Speedy", bearer("admin")).expect(201)).body.token;
+    const guest = (await match.join("Guest").expect(201)).body.token;
+    await match.advance(-1);
+    for (const token of [host, signedIn, guest]) await match.answer(token, 0, 0);
+    expect(record).not.toHaveBeenCalled();
+    const points = (await match.view(signedIn)).answer.points;
+    await match.advance(0);
+    expect(record.mock.calls).toEqual([[LEADERBOARD_KEY, points, "tester"]]);
+  } finally { vi.restoreAllMocks(); }
 });

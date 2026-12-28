@@ -41,6 +41,15 @@ export function database() {
   if (!db.prepare("PRAGMA table_info(room_answers)").all().some(c => c.name === "maneuver")) {
     db.exec("ALTER TABLE room_answers ADD COLUMN maneuver TEXT");
   }
+  if (!roomColumns.some(c => c.name === "next_code")) {
+    db.exec("ALTER TABLE rooms ADD COLUMN next_code TEXT");
+  }
+  const playerColumns = db.prepare("PRAGMA table_info(room_players)").all();
+  // account and account_name are set for signed-in players; previous links a rematch seat to the old one.
+  for (const column of ["account", "account_name", "previous"]) {
+    if (!playerColumns.some(c => c.name === column)) db.exec(`ALTER TABLE room_players ADD COLUMN ${column} TEXT`);
+  }
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS room_players_previous ON room_players(code, previous)");
   connection = db;
   return db;
 }
