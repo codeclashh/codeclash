@@ -1,4 +1,5 @@
 import initialQuestions from "../data/questions.json";
+import { database } from "../database";
 import {
   CACHE_HITS_KEY,
   CACHE_MISSES_KEY,
@@ -22,11 +23,15 @@ export interface NewQuestionInput {
   answerIndex: number;
 }
 
-// Keep a runtime copy so admin additions during tests do not mutate questions.json on disk.
-const questionBank: Question[] = initialQuestions.map((q) => ({
-  ...q,
-  options: [...q.options],
-}));
+// Built-in questions come from questions.json; admin additions are stored in the database.
+function addedQuestions(): Question[] {
+  return database().prepare("SELECT id, category, text, options, answerIndex FROM solo_questions ORDER BY rowid").all()
+    .map((row) => ({
+      id: String(row.id), category: String(row.category), text: String(row.text),
+      options: JSON.parse(String(row.options)) as string[], answerIndex: Number(row.answerIndex),
+    }));
+}
+const questionBank = (): Question[] => [...initialQuestions, ...addedQuestions()];
 
 export async function getCachedQuestionPool(): Promise<{
   pool: Question[];
@@ -41,34 +46,36 @@ export async function getCachedQuestionPool(): Promise<{
     };
   }
 
+  const pool = questionBank();
   await redis.set(
     QUESTIONS_POOL_KEY,
-    JSON.stringify(questionBank),
+    JSON.stringify(pool),
     "EX",
     QUESTIONS_POOL_TTL_SECONDS
   );
   await redis.incr(CACHE_MISSES_KEY);
 
   return {
-    pool: questionBank,
+    pool,
     cacheStatus: "MISS",
   };
 }
 
 export function findQuestionById(id: string): Question | undefined {
-  return questionBank.find((q) => q.id === id);
+  return questionBank().find((q) => q.id === id);
 }
 
 export async function addQuestionToPool(input: NewQuestionInput): Promise<Question> {
   const created: Question = {
-    id: `q${questionBank.length + 1}`,
+    id: `added-${addedQuestions().length + 1}`,
     category: input.category?.trim() || "General",
     text: input.text.trim(),
     options: input.options.map((opt) => opt.trim()),
     answerIndex: input.answerIndex,
   };
 
-  questionBank.push(created);
+  database().prepare("INSERT INTO solo_questions(id, category, text, options, answerIndex) VALUES (?, ?, ?, ?, ?)")
+    .run(created.id, created.category, created.text, JSON.stringify(created.options), created.answerIndex);
   await redis.del(QUESTIONS_POOL_KEY);
   return created;
 }

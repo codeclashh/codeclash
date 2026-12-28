@@ -50,6 +50,10 @@ export function database() {
     if (!playerColumns.some(c => c.name === column)) db.exec(`ALTER TABLE room_players ADD COLUMN ${column} TEXT`);
   }
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS room_players_previous ON room_players(code, previous)");
+  db.exec(`CREATE TABLE IF NOT EXISTS solo_questions (
+    id TEXT PRIMARY KEY, category TEXT NOT NULL, text TEXT NOT NULL,
+    options TEXT NOT NULL, answerIndex INTEGER NOT NULL
+  )`);
   connection = db;
   return db;
 }
