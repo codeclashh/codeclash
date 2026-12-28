@@ -1120,6 +1120,10 @@ select {
 .entry-join [role=alert] { background: #fff0d7; color: #722e18; padding: .75rem; border-radius: 6px; }
 @media(max-width: 680px) { .entry-layout { grid-template-columns: 1fr; } .entry-brand { margin-bottom: 0; } .entry-player h1 br { display: none; } .entry-player h1 br::after { content: ' '; } }
 
+.option-btn.picked { border-color: var(--primary); background: var(--primary-container); }
+.option-pick { display: block; font-weight: 700; opacity: .8; }
+.option-result { margin-left: auto; display: inline-flex; align-items: center; gap: .4rem; font-family: var(--font-mono); font-size: .85rem; white-space: nowrap; }
+
 .mission-setup { flex-basis: 100%; border-top: 1px solid var(--outline); padding-top: 1.25rem; }
 .mission-setup h2,.mission-setup p,.orbit-board h2,.orbit-board h3 { margin: 0; }
 .orbit-board { background: #143b41; color: #fff4d8; border-radius: 16px; padding: clamp(1.2rem,4vw,3rem); display: grid; gap: 1.25rem; }

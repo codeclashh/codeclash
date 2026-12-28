@@ -354,7 +354,8 @@ export interface LiveRoom {
   players: { id: string; nickname: string; answered: number; score: number }[];
   playerId?: string;
   question: { text: string; options: string[] } | null;
-  answer: { choice: number; points: number } | null;
+  answer: { choice: number; points?: number } | null;
+  reveal: { answerIndex: number; counts: number[] } | null;
 }
 export async function roomRequest<T>(path: string, body?: object, playerToken?: string): Promise<T> {
   if (USE_MOCK) throw new Error("Live rooms require the connected backend. Start the frontend with VITE_USE_MOCK=false.");
