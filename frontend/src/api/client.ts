@@ -205,7 +205,7 @@ export async function logoutSession(): Promise<void> {
   }
 }
 
-export async function fetchNextQuestion(): Promise<{
+export async function fetchNextQuestion(deck?: string, after?: string): Promise<{
   question: Question;
   cacheStatus: CacheStatus;
 }> {
@@ -215,7 +215,8 @@ export async function fetchNextQuestion(): Promise<{
     return result;
   }
 
-  const res = await apiFetch("/api/questions/next");
+  const query = deck ? "?" + new URLSearchParams(after ? { deck, after } : { deck }) : "";
+  const res = await apiFetch("/api/questions/next" + query);
   if (!res.ok) {
     throw new ApiError(res.status, await parseErrorMessage(res));
   }

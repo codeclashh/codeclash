@@ -1092,6 +1092,8 @@ select {
 .streak { display: inline-flex; align-items: center; gap: .25rem; margin: 0 .6rem; color: var(--primary-hover); font-weight: 700; }
 .standing { margin: 0; font-weight: 600; }
 .kick { margin-left: .75rem; }
+.deck-picker { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin-bottom: 1rem; }
+.deck-picker .field { min-width: min(100%, 18rem); }
 .standing .streak { margin-left: 0; }
 
 .podium { display: flex; justify-content: center; align-items: flex-end; gap: .75rem; margin: 0; padding: 0; list-style: none; }

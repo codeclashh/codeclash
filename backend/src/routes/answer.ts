@@ -1,4 +1,5 @@
 import { Request, Response, Router } from "express";
+import { findDeckQuestion } from "../cache/deckQuestions";
 import { findQuestionById } from "../cache/questionPool";
 import { answerDeadlineKey, LEADERBOARD_KEY, redis } from "../cache/redis";
 import { requireAuth } from "../middleware";
@@ -31,13 +32,14 @@ answerRouter.post("/answer", requireAuth, async (req: Request, res: Response) =>
     return;
   }
 
-  const question = findQuestionById(questionId);
-  if (!question) {
-    res.status(404).json({ error: "Question not found" });
-    return;
-  }
-
   try {
+    const ownDeck = questionId.startsWith("deck:");
+    const question = ownDeck ? findDeckQuestion(questionId, req.user!.sub) : findQuestionById(questionId);
+    if (!question) {
+      res.status(404).json({ error: "Question not found" });
+      return;
+    }
+
     const key = answerDeadlineKey(req.user!.sub, questionId);
     const storedDeadline = await redis.get(key);
     if (!storedDeadline) {
@@ -59,7 +61,8 @@ answerRouter.post("/answer", requireAuth, async (req: Request, res: Response) =>
     const timeTakenMs = Math.max(0, QUESTION_WINDOW_MS - (deadline - now));
     const points = computeScore(correct, timeTakenMs);
 
-    if (!gaveUp) await redis.zincrby(LEADERBOARD_KEY, points, req.user!.name);
+    // Players know the answers to their own decks, so those stay off the leaderboard.
+    if (!gaveUp && !ownDeck) await redis.zincrby(LEADERBOARD_KEY, points, req.user!.name);
 
     // The deadline key is already gone, so showing the answer cannot earn points.
     res.json({ correct, points, answerIndex: question.answerIndex });

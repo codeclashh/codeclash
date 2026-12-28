@@ -1,7 +1,8 @@
 import { ArrowRight, CheckCircle2, Clock, Flame, XCircle, Zap } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, fetchNextQuestion, submitAnswer } from "../api/client";
-import type { AnswerResult, Question } from "../types";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
+import { ApiError, fetchNextQuestion, listQuizzes, submitAnswer, USE_MOCK } from "../api/client";
+import type { AnswerResult, Question, QuizSummary } from "../types";
 
 const LETTERS = ["A", "B", "C", "D"] as const;
 const DEFAULT_ROUND_MS = 15_000;
@@ -9,6 +10,25 @@ const RING_RADIUS = 30;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 export function PlayPage() {
+  const [params, setParams] = useSearchParams();
+  const deck = params.get("deck") || "";
+  const [decks, setDecks] = useState<QuizSummary[]>([]);
+  useEffect(() => {
+    if (USE_MOCK) return;
+    listQuizzes().then(rows => setDecks(rows.filter(row => row.status === "published"))).catch(() => {});
+  }, []);
+  const picker = decks.length > 0 && <div className="deck-picker">
+    <label className="field">Questions from<select className="select" value={deck}
+      onChange={e => setParams(e.target.value ? { deck: e.target.value } : {})}>
+      <option value="">Tech trivia (built-in)</option>
+      {decks.map(row => <option key={row.id} value={row.id}>{row.title}</option>)}
+    </select></label>
+    {deck && <small>Your own decks don’t count on the leaderboard.</small>}
+  </div>;
+  return <SoloGame key={deck} deck={deck} picker={picker} />;
+}
+
+function SoloGame({ deck, picker }: { deck: string; picker: ReactNode }) {
   const [question, setQuestion] = useState<Question | null>(null);
   const [roundDurationMs, setRoundDurationMs] = useState(DEFAULT_ROUND_MS);
   const [remainingMs, setRemainingMs] = useState(DEFAULT_ROUND_MS);
@@ -22,6 +42,7 @@ export function PlayPage() {
   const [sessionScore, setSessionScore] = useState(0);
   const [expired, setExpired] = useState<{ round: number; answerIndex: number }>();
 
+  const lastId = useRef<string>();
   const loadQuestion = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -29,7 +50,8 @@ export function PlayPage() {
     setSelectedChoice(null);
     setExpired(undefined);
     try {
-      const { question: next } = await fetchNextQuestion();
+      const { question: next } = await fetchNextQuestion(deck || undefined, lastId.current);
+      lastId.current = next.id;
       const span = Math.max(1_000, next.deadline - Date.now());
       setQuestion(next);
       setRoundDurationMs(span);
@@ -42,7 +64,7 @@ export function PlayPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [deck]);
 
   // StrictMode runs effects twice in dev; without this guard the first question
   // is fetched (and its cache hit/miss counted) twice, skipping straight to Q2.
@@ -143,6 +165,7 @@ export function PlayPage() {
   return (
     <main className="page-main">
       <div className="page-container">
+        {picker}
         <div className="play-stats">
           <span className="chip">
             <Flame size={14} color="var(--primary)" aria-hidden="true" />

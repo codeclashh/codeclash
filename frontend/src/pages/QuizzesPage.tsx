@@ -48,6 +48,7 @@ export function QuizLibrary() {
       <Link className="quiz-link" to={"/quizzes/" + row.id}><strong>{row.title}</strong></Link><span>{row.status === "published" ? "Published" : "Draft"} · {row.questionCount} questions</span>
       {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => { setSetup(row); setLength(row.questionCount); }}>Host match</button>}
       {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => void launch(row.id, true)}>Challenge a friend</button>}
+      {row.status === "published" && <Link className="btn btn-secondary" to={"/play?deck=" + row.id}>Play solo</Link>}
       <button className="btn btn-ghost" disabled={hosting} onClick={() => setDoomed(row.id)}>Delete</button>
       {doomed === row.id && <section className="mission-setup quiz-stack" role="alert">
         <p>Delete “{row.title}”? This can’t be undone. Past match recaps stay, and challenge links you shared keep working.</p>

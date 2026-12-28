@@ -61,6 +61,8 @@ Open **My decks → Generate with AI**. Paste source material, choose a difficul
 
 With the backend connected, open **My decks** and choose **Host match** on a published deck. Pick **Classic** or **Orbit Relay** and the number of questions, then open the lobby. Players enter the six-digit code on the home page, or scan the QR code, and pick a nickname without creating an account. Joining closes when the host selects **Start match**. The lobby and scoreboard update by polling. Refreshing the same tab resumes the player's session. Matches keep a snapshot of the deck and store answers and scores in the SQLite database.
 
+**Limits:** a lobby holds 100 players, and the host can remove anyone before the match starts. Failed join attempts are limited to 20 a minute per address. Behind a hosting proxy, such as on Render, set `TRUST_PROXY=1`, or every visitor shares one limit.
+
 **Classic:** everyone answers the same question. It closes after 15 seconds, or sooner once every player has answered. Only then does the server send the correct answer, the number of picks for each choice and the round's points. The host advances to the next question after that. A correct answer earns 100 points plus up to 50 for speed.
 
 After each question players see their rank, how far behind the next player they are, and any streak of correct answers.
@@ -76,6 +78,12 @@ After each question players see their rank, how far behind the next player they 
 After a match, select **View match recap**, or open **My decks → Match history**. The host sees each player's choices, how often each option was picked, and how many answers were missing.
 
 Select **Challenge a friend** on a published deck and share the link from its recap. Friends enter a nickname and answer at their own pace. Refreshing the same tab resumes the attempt. Each challenge keeps a snapshot: edit and publish the source deck, then challenge again to share the updated questions.
+
+### Solo play
+
+**Play solo** asks timed questions from the built-in tech set, which counts on the leaderboard. Pick one of your published decks to practise it instead; those scores stay off the leaderboard. The correct answer is shown after each question. Questions that admins add are stored in the database.
+
+Deleting a deck in **My decks** cannot be undone. Past match recaps and shared challenges keep their own copy of the questions.
 
 ### Playing on a local network
 

@@ -1,5 +1,6 @@
 import { Request, Response, Router } from "express";
-import { addQuestionToPool, getCachedQuestionPool } from "../cache/questionPool";
+import { nextDeckQuestion } from "../cache/deckQuestions";
+import { addQuestionToPool, getCachedQuestionPool, type Question } from "../cache/questionPool";
 import {
   ANSWER_DEADLINE_TTL_SECONDS,
   answerDeadlineKey,
@@ -12,15 +13,26 @@ export const questionsRouter = Router();
 
 questionsRouter.get("/questions/next", requireAuth, async (req: Request, res: Response) => {
   try {
-    const { pool, cacheStatus } = await getCachedQuestionPool();
-    res.setHeader("X-Cache", cacheStatus);
+    const { deck, after } = req.query;
+    let question: Question;
+    if (typeof deck === "string") {
+      const own = nextDeckQuestion(deck, req.user!.sub, typeof after === "string" ? after : undefined);
+      if (!own) {
+        res.status(404).json({ error: "Choose one of your published decks." });
+        return;
+      }
+      question = own;
+    } else {
+      const { pool, cacheStatus } = await getCachedQuestionPool();
+      res.setHeader("X-Cache", cacheStatus);
 
-    if (pool.length === 0) {
-      res.status(404).json({ error: "No questions available" });
-      return;
+      if (pool.length === 0) {
+        res.status(404).json({ error: "No questions available" });
+        return;
+      }
+      question = pool[Math.floor(Math.random() * pool.length)];
     }
 
-    const question = pool[Math.floor(Math.random() * pool.length)];
     const deadline = Date.now() + QUESTION_WINDOW_MS;
 
     await redis.set(
@@ -32,6 +44,7 @@ questionsRouter.get("/questions/next", requireAuth, async (req: Request, res: Re
 
     res.json({
       id: question.id,
+      category: question.category,
       text: question.text,
       options: question.options,
       deadline,
