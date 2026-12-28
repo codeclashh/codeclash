@@ -11,7 +11,7 @@ import {
 import {
   configureApiAuth,
   logoutSession,
-  refreshSession,
+  refreshOnce,
   USE_MOCK,
 } from "../api/client";
 import { mockLogin } from "../api/mock";
@@ -99,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        await refreshSession();
+        await refreshOnce();
       } catch {
         // Not signed in yet; Login page will handle OAuth.
       } finally {

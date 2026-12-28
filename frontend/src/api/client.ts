@@ -113,7 +113,7 @@ export async function refreshSession(): Promise<{
   return { accessToken: data.accessToken, user: data.user };
 }
 
-async function refreshOnce(): Promise<string | null> {
+export async function refreshOnce(): Promise<string | null> {
   if (!refreshInFlight) {
     refreshInFlight = refreshSession()
       .then((session) => session?.accessToken ?? null)
@@ -153,6 +153,14 @@ async function apiFetch(
     headers,
     credentials: "include",
   });
+
+  if (res.status === 403 && isMutating && !hasRetried && !path.startsWith("/auth/")) {
+    const reason = await parseErrorMessage(res.clone());
+    if (reason === "Invalid CSRF token" || reason === "Missing CSRF token") {
+      clearCsrfToken();
+      return apiFetch(path, options, true);
+    }
+  }
 
   // On 401, call POST /auth/refresh once, update the token, and retry once.
   if (
@@ -353,4 +361,11 @@ export async function roomRequest<T>(path: string, body?: object, playerToken?: 
   });
   if (!response.ok) throw new ApiError(response.status, await parseErrorMessage(response));
   return response.json();
+}
+
+export async function startTeacherPreview(): Promise<string> {
+  const csrf = await getCsrfToken();
+  const response = await apiFetch("/auth/preview", { method: "POST", headers: { "X-CSRF-Token": csrf } }, true);
+  if (!response.ok) throw new Error(await parseErrorMessage(response));
+  return (await response.json()).accessToken;
 }

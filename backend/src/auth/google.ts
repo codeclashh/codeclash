@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
-import { Router, type CookieOptions, type Request } from "express";
+import { Router, type CookieOptions, type Request, type Response } from "express";
 import { CodeChallengeMethod, OAuth2Client } from "google-auth-library";
+import { database } from "../database";
+import { csrfProtection } from "../middleware/csrf";
 import { authRateLimiter } from "../middleware/security";
 import { resolveRole, signAccessToken, type TokenPayload } from "./jwt";
 import {
@@ -61,9 +63,42 @@ interface OAuthTxCookie {
   codeVerifier: string;
 }
 
+function localPreviewAvailable(req: Request) {
+  return process.env.LOCAL_TEACHER_PREVIEW === "true" && !isProd() &&
+    ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress || "");
+}
+
+authRouter.get("/options", (req, res) => {
+  res.json({ localPreview: localPreviewAvailable(req) });
+});
+
+authRouter.post("/preview", csrfProtection, async (req, res) => {
+  if (!localPreviewAvailable(req)) { res.sendStatus(404); return; }
+  const user: TokenPayload = { sub: "preview-" + crypto.randomUUID(), name: "Preview teacher", role: "user" };
+  try {
+    const token = await issueRefreshToken(user);
+    const sample = [
+      { text: "Which planet is closest to the Sun?", options: ["Earth", "Mercury", "Mars", "Venus"], answerIndex: 1 },
+      { text: "Which planet is famous for its bright rings?", options: ["Saturn", "Mars", "Earth", "Venus"], answerIndex: 0 },
+    ];
+    database().prepare("INSERT INTO quizzes (id, owner, title, questions, status) VALUES (?, ?, ?, ?, 'published')")
+      .run(crypto.randomUUID(), user.sub, "Solar system warm-up", JSON.stringify(sample));
+    res.cookie("refresh_token", token, refreshCookieOptions());
+    res.json({ accessToken: signAccessToken(user) });
+  } catch { res.status(503).json({ error: "Preview could not start. Check that Redis is running and try again." }); }
+});
+
+function loginFailure(req: Request, res: Response, status: number, error: string) {
+  if (req.headers.accept?.includes("text/html")) {
+    res.redirect(getFrontendOrigin() + "/login?error=" + encodeURIComponent(error + ". Please try signing in again."));
+  } else {
+    res.status(status).json({ error });
+  }
+}
+
 authRouter.get("/google", (req, res) => {
   if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
-    res.status(500).json({ error: "Google OAuth is not configured" });
+    loginFailure(req, res, 500, "Google OAuth is not configured");
     return;
   }
 
@@ -120,14 +155,14 @@ authRouter.get("/callback", async (req, res) => {
   }
 
   if (!code || !state || !tx || state !== tx.state) {
-    res.status(400).json({ error: "Invalid OAuth state or code" });
+    loginFailure(req, res, 400, "Invalid OAuth state or code");
     return;
   }
 
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   if (!clientId || !clientSecret) {
-    res.status(500).json({ error: "Google OAuth is not configured" });
+    loginFailure(req, res, 500, "Google OAuth is not configured");
     return;
   }
 
@@ -141,7 +176,7 @@ authRouter.get("/callback", async (req, res) => {
     });
 
     if (!tokens.id_token) {
-      res.status(401).json({ error: "Missing Google ID token" });
+      loginFailure(req, res, 401, "Missing Google ID token");
       return;
     }
 
@@ -158,12 +193,12 @@ authRouter.get("/callback", async (req, res) => {
       !VALID_ISSUERS.has(payload.iss) ||
       payload.nonce !== tx.nonce
     ) {
-      res.status(401).json({ error: "Invalid Google ID token claims" });
+      loginFailure(req, res, 401, "Invalid Google ID token claims");
       return;
     }
 
     if (!payload.email || payload.email_verified !== true) {
-      res.status(403).json({ error: "Verified Google email is required" });
+      loginFailure(req, res, 403, "Verified Google email is required");
       return;
     }
 
@@ -183,7 +218,7 @@ authRouter.get("/callback", async (req, res) => {
     // on load to receive the short-lived 15-minute JWT access token in memory.
     res.redirect(`${getFrontendOrigin()}/`);
   } catch {
-    res.status(401).json({ error: "Google authentication failed" });
+    loginFailure(req, res, 401, "Google authentication failed");
   }
 });
 
