@@ -38,7 +38,7 @@ export function App() {
                 </ProtectedRoute>
               }
             >
-              <Route path="/" element={<Navigate to="/play" replace />} />
+              <Route path="/" element={<Navigate to="/quizzes" replace />} />
               <Route path="/reports" element={<ReportsPage />} />
               <Route path="/reports/:code" element={<ReportPage />} />
               <Route path="/host/:code" element={<LiveRoomPage host />} />

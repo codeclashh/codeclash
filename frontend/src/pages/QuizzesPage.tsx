@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { generateQuestions, roomRequest, listQuizzes, loadQuiz, saveQuiz } from "../api/client";
 import type { NewQuestionPayload, QuizDraft, QuizSummary } from "../types";
 
@@ -30,7 +30,7 @@ export function QuizLibrary() {
   }, []);
   return <main className="page-main"><div className="page-container quiz-stack">
     <header className="quiz-bar"><h1 className="page-title">My quizzes</h1>
-      <Link to="/reports">Reports</Link><Link className="btn btn-primary" to="/quizzes/new">New quiz</Link></header>
+      <Link to="/reports">Reports</Link><Link className="btn btn-primary" to="/quizzes/new?ai=1">Create with AI</Link><Link to="/quizzes/new">Write manually</Link></header>
     {error && <p role="alert">{error}</p>}
     {!error && !rows && <p>Loading quizzes…</p>}
     {rows?.length === 0 && <p className="card">Create your first quiz to start adding questions.</p>}
@@ -59,6 +59,8 @@ export function QuizEditorRoute() {
 
 function QuizEditor({ id }: { id?: string }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const ai = params.get("ai") === "1";
   const [draft, setDraft] = useState<QuizDraft>({ title: "", questions: [] });
   const [revision, setRevision] = useState<number>();
   const [error, setError] = useState("");
@@ -130,7 +132,7 @@ function QuizEditor({ id }: { id?: string }) {
 
   return <main className="page-main"><div className="page-container quiz-stack">
     <Link to="/quizzes">← My quizzes</Link>
-    <h1 className="page-title">{preview ? draft.title : id ? (draft.status === "published" ? "Edit published quiz" : "Edit draft") : "New quiz"}</h1>
+    <h1 className="page-title">{preview ? draft.title : id ? (draft.status === "published" ? "Edit published quiz" : "Edit draft") : ai ? "Create with AI" : "New quiz"}</h1>
     {error && <p className="banner banner-error" role="alert">{error}</p>}
     {id && !revision ? !error && <p>Loading draft…</p> : preview ?
       <Preview draft={draft} close={() => setPreview(false)} /> :
@@ -138,7 +140,7 @@ function QuizEditor({ id }: { id?: string }) {
         <fieldset disabled={saving || generating} className="quiz-stack quiz-fields">
           <label className="field">Quiz title<input className="input" required value={draft.title}
             onChange={e => change({ ...draft, title: e.target.value })} /></label>
-          <details className="card">
+          <details className="card" open={ai || undefined}>
             <summary>Generate from lesson notes</summary>
             <div className="quiz-stack">
               <label className="field">Lesson notes<textarea className="textarea" maxLength={12000} value={notes}

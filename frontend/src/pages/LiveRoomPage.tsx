@@ -2,7 +2,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { OrbitBoard } from "../components/OrbitBoard";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { roomRequest, type LiveRoom } from "../api/client";
+import { ApiError, roomRequest, type LiveRoom } from "../api/client";
 
 const storageKey = (code: string) => "quiz.room." + code;
 const message = (e: unknown) => e instanceof Error ? e.message : "Room request failed.";
@@ -19,7 +19,18 @@ export function JoinRoom() {
     setBusy(true);
     setError("");
     try {
-      if (!sessionStorage.getItem(storageKey(code))) {
+      const previous = sessionStorage.getItem(storageKey(code));
+      if (previous) {
+        try {
+          await roomRequest("/" + code + "/player", undefined, previous);
+          navigate("/rooms/" + code);
+          return;
+        } catch (e) {
+          if (!(e instanceof ApiError) || e.status !== 403) throw e;
+          sessionStorage.removeItem(storageKey(code));
+        }
+      }
+      {
         const { token } = await roomRequest<{ token: string }>("/" + code + "/join", { nickname: name.trim() });
         sessionStorage.setItem(storageKey(code), token);
       }
@@ -27,10 +38,12 @@ export function JoinRoom() {
     } catch (e) { setError(message(e)); }
     finally { setBusy(false); }
   }
-  return <main className="page-main"><form className="page-container card quiz-stack" onSubmit={join}>
-    <h1 className="page-title">Join a live quiz</h1>
+  return <main className="entry-stage"><form className="entry-join quiz-stack" onSubmit={join}>
+    <Link to="/login">← Back to Trivia Showdown</Link>
+    <h1>Join a live quiz.</h1>
+    <p>Enter the six-digit code shown on your teacher’s lobby screen.</p>
     <label className="field">Room code<input className="input" required inputMode="numeric" pattern="[0-9]{6}"
-      maxLength={6} value={code} onChange={e => setCode(e.target.value)} /></label>
+      placeholder="000000" autoComplete="off" value={code} onChange={e => setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))} /></label>
     <label className="field">Nickname<input className="input" required maxLength={32} value={name}
       onChange={e => setName(e.target.value)} /></label>
     {error && <p role="alert">{error}</p>}

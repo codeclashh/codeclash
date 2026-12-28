@@ -1100,6 +1100,26 @@ select {
 .quiz-link { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .quiz-link:hover strong { text-decoration: underline; }
 
+.entry-stage { min-height: 100svh; display: grid; place-items: center; padding: clamp(1rem, 5vw, 5rem); background: #f4f0e6; color: #23261e; }
+.entry-layout { width: min(100%, 61rem); display: grid; grid-template-columns: 1.15fr 1fr; gap: 1rem; }
+.entry-brand { grid-column: 1/-1; display: flex; align-items: center; gap: .5rem; font-weight: 700; margin-bottom: 1.25rem; }
+.entry-brand svg { color: #a34617; }
+.entry-player, .entry-teacher, .entry-join { padding: clamp(1.5rem, 4vw, 3.5rem); border-radius: 16px; }
+.entry-player { background: #204842; color: #fff9e9; }
+.entry-player h1, .entry-join h1 { font: 600 clamp(3.2rem, 6vw, 5.4rem)/.96 Georgia, serif; letter-spacing: -.04em; margin: 1.6rem 0; }
+.entry-stage p { line-height: 1.65; max-width: 36ch; margin: .6rem 0 1.5rem; }
+.entry-action { background: #ffe29a; color: #273329; }
+.entry-stage .btn { min-height: 46px; gap: .75rem; font-size: 1rem; }
+.entry-teacher { background: #fffaf0; border: 1px solid #d8d1bf; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: .6rem; }
+.entry-teacher h2 { font: 600 clamp(2rem, 3vw, 2.8rem)/1.06 Georgia, serif; margin: .75rem 0 0; }
+.entry-teacher .btn-secondary { background: transparent; color: #31453b; border: 1px solid #87978b; }
+.entry-join { width: min(100%, 34rem); background: #204842; color: #fff9e9; }
+.entry-join h1,.entry-join p { margin: 0; }
+.entry-join .input { background: #fffaf0; color: #20302b; }
+.entry-join input[inputmode=numeric] { letter-spacing: .24em; font-size: 1.5rem; }
+.entry-join [role=alert] { background: #fff0d7; color: #722e18; padding: .75rem; border-radius: 6px; }
+@media(max-width: 680px) { .entry-layout { grid-template-columns: 1fr; } .entry-brand { margin-bottom: 0; } .entry-player h1 br { display: none; } .entry-player h1 br::after { content: ' '; } }
+
 .mission-setup { flex-basis: 100%; border-top: 1px solid var(--outline); padding-top: 1.25rem; }
 .mission-setup h2,.mission-setup p,.orbit-board h2,.orbit-board h3 { margin: 0; }
 .orbit-board { background: #143b41; color: #fff4d8; border-radius: 16px; padding: clamp(1.2rem,4vw,3rem); display: grid; gap: 1.25rem; }

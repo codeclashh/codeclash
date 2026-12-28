@@ -66,7 +66,11 @@ roomsRouter.post("/rooms/:code/join", (req, res) => {
   const token = randomUUID();
   const result = database().prepare(`INSERT INTO room_players (id, code, nickname, token)
     SELECT ?, code, ?, ? FROM rooms WHERE code = ? AND round = -1 AND mode = 'live'`).run(randomUUID(), nickname.trim(), token, code);
-  if (!result.changes) { res.status(404).json({ error: "No open lobby for this code." }); return; }
+  if (!result.changes) {
+    const room = readRoom(code);
+    res.status(404).json({ error: room ? "This lobby has closed. Ask your teacher for a new room code." : "Room not found. Check the six digits on your teacher’s screen." });
+    return;
+  }
   res.status(201).json({ token });
 });
 
