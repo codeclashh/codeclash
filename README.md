@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/codeclashh/codeclash/actions/workflows/ci.yml/badge.svg)](https://github.com/codeclashh/codeclash/actions/workflows/ci.yml)
 
-Timed tech-trivia web app. React + TypeScript + Vite, Node + Express + TypeScript, Redis.
+A party trivia game: join with a six-digit code, host a match, or play solo. React + TypeScript + Vite, Node + Express + TypeScript, Redis.
 
 ## Run
 
@@ -40,37 +40,37 @@ gitleaks detect --source . --no-banner       # or: docker run --rm -v "$PWD:/rep
 ```
 
 ## 2-minute demo script
-1. (0:00) Open http://localhost:5173, click **Sign in with Google** as a normal user.
+1. (0:00) Open http://localhost:5173, click **Sign in with Google** as a normal user, then **Start playing**.
 2. (0:20) Start a question; answer before the countdown ends and show the points awarded and leaderboard.
 3. (0:50) Open DevTools > Network on `/api/questions/next`: first call `X-Cache: MISS`, reload, `X-Cache: HIT`; show `/api/cache-stats`.
 4. (1:10) Visit `/admin` as the user: blocked (403 / redirect).
 5. (1:25) Log out, log in as an admin (listed in `ADMIN_EMAILS`), add a question via the admin page.
 6. (1:45) Open the GitHub **Actions** tab: show the green CI run (build-test + security).
 
-### Teacher quiz builder
+### Decks
 
-Use Node.js 24 for the backend. Sign in and open **My quizzes** to create, edit, save, and preview an ordered draft. Each account has its own library. SQLite stores drafts in `storage/quizzes.sqlite` relative to the backend working directory. Set `QUIZ_DB_PATH` to override it. Docker Compose mounts a named volume for this data. Development mock mode stores drafts in the current browser per mock account.
+Use Node.js 24 for the backend. Sign in and open **My decks** to create, edit, save, and preview an ordered deck. Each account has its own library. SQLite stores decks in `storage/quizzes.sqlite` relative to the backend working directory. Set `QUIZ_DB_PATH` to override it. Docker Compose mounts a named volume for this data. Development mock mode stores decks in the current browser per mock account. The API and database still call a deck a `quiz`.
 
-### AI drafting and publishing
+### AI generation and publishing
 
 Set `QUIZ_AI_API_KEY` in the backend environment (or `backend/.env` for local development), then restart the API. The default provider is OpenAI with `gpt-4o-mini`. Override `QUIZ_AI_MODEL` and `QUIZ_AI_ENDPOINT` for a compatible chat-completions endpoint supporting JSON mode. Run the frontend with mock mode off for generation.
 
-Open **My quizzes → New quiz → Generate from lesson notes**. Paste notes, choose the audience and request 1–10 questions. Generation appends editable questions. Each includes a suggested key, explanation and a supporting quote checked against the input. Regeneration replaces one question using the current notes, or its saved excerpt after reopening. Full lesson notes are sent to the provider and stay out of the quiz database. **Publish quiz** saves the reviewed version in the teacher’s private library. **Save draft** returns it to draft status.
+Open **My decks → Generate with AI**. Paste source material, choose a difficulty and request 1–10 questions. Generation appends editable questions. Each includes a suggested key, explanation and a supporting quote checked against the input. Regeneration replaces one question using the current material, or its saved excerpt after reopening. The full source material is sent to the provider and stays out of the database. **Publish deck** saves the reviewed version in your private library. **Save draft** returns it to draft status.
 
-### Live quiz rooms
+### Matches
 
-With the backend connected, open **My quizzes** and choose **Host live** on a published quiz. Give students the six-digit code or the student join link. They can open **Join a live quiz** on the sign-in page and enter a nickname without creating an account. Joining closes when the host selects **Start game**.
+With the backend connected, open **My decks** and choose **Host match** on a published deck. Pick **Classic** or **Orbit Relay** and the number of questions, then open the lobby. Players enter the six-digit code on the home page, or scan the QR code, and pick a nickname without creating an account. Joining closes when the host selects **Start match**. The lobby and scoreboard update by polling. Refreshing the same tab resumes the player's session. Matches keep a snapshot of the deck and store answers and scores in the SQLite database.
 
-The host advances each question and finishes the game. Each round has a 15-second server deadline. A correct answer earns 100 points plus up to 50 for speed. Each player can score once per round. The lobby and scoreboard update by polling. Refreshing the same tab resumes the player's session. Rooms keep a snapshot of the quiz and store answers and scores in the existing SQLite database.
+**Classic:** everyone answers the same question. It closes after 15 seconds, or sooner once every player has answered. Only then does the server send the correct answer, the number of picks for each choice and the round's points. The host advances to the next question after that. A correct answer earns 100 points plus up to 50 for speed.
 
-### Reports and independent practice
+**Orbit Relay:** players advance independently. A correct answer lets them bank two stars or risk the move for a four-star bonus on their next correct response (the bonus expires if that response is wrong).
 
-After a live game, select **View game report**, or return to **My quizzes → Reports**. The host can see each learner’s submitted choices, how often each option was selected, and how many answers were missing.
+### Match recap and friend challenges
 
-Select **Assign practice** on a published quiz and share the student link from its report. Students enter a nickname and answer at their own pace. Refreshing the same tab resumes the attempt. Teachers can reopen the report to see progress. Each assignment keeps a snapshot: edit and publish the source quiz, then assign it again to share the updated questions. Existing links and results keep their original questions.
+After a match, select **View match recap**, or open **My decks → Match history**. The host sees each player's choices, how often each option was picked, and how many answers were missing.
 
-### Classroom game setup
+Select **Challenge a friend** on a published deck and share the link from its recap. Friends enter a nickname and answer at their own pace. Refreshing the same tab resumes the attempt. Each challenge keeps a snapshot: edit and publish the source deck, then challenge again to share the updated questions.
 
-From **My quizzes**, choose **Create with AI** to open the lesson-note generator, or open a published quiz’s **Host live** settings. Select **Orbit Relay** or **Timed quiz**, choose the number of questions, and open the lobby. In Orbit Relay, students advance independently. A correct answer lets them bank two stars or risk the move for a four-star bonus on their next correct response (the bonus expires if that response is wrong). Teachers can see scores and answer counts on the shared screen and finish the session to open its question report.
+### Playing on a local network
 
-For a local classroom, build the frontend (`cd frontend && npm run build`) before starting the API. The development API serves the compiled student pages and assets on its own port. Students on the same reachable network can scan the lobby QR code or open the displayed link. If a computer has multiple network adapters, set `STUDENT_ORIGIN` to its reachable student-facing origin. For deployment, set it to the public frontend origin and configure the frontend API URL as usual.
+Build the frontend (`cd frontend && npm run build`) before starting the API. The development API serves the compiled player pages and assets on its own port. Players on the same network can scan the lobby QR code or open the displayed link. If a computer has multiple network adapters, set `STUDENT_ORIGIN` to its reachable player-facing origin. For deployment, set it to the public frontend origin and configure the frontend API URL as usual.
