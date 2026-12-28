@@ -24,7 +24,9 @@ answerRouter.post("/answer", requireAuth, async (req: Request, res: Response) =>
     return;
   }
 
-  if (typeof choice !== "number" || !Number.isInteger(choice) || choice < 0 || choice > 3) {
+  // A null choice gives up, e.g. when the timer ran out: it scores nothing and shows the answer.
+  const gaveUp = choice === null;
+  if (!gaveUp && (typeof choice !== "number" || !Number.isInteger(choice) || choice < 0 || choice > 3)) {
     res.status(400).json({ error: "choice must be an integer between 0 and 3" });
     return;
   }
@@ -48,18 +50,19 @@ answerRouter.post("/answer", requireAuth, async (req: Request, res: Response) =>
 
     const now = Date.now();
     const deadline = Number(storedDeadline);
-    if (Number.isNaN(deadline) || now > deadline) {
+    if (!gaveUp && (Number.isNaN(deadline) || now > deadline)) {
       res.status(400).json({ error: "Answer submitted too late" });
       return;
     }
 
-    const correct = question.answerIndex === choice;
+    const correct = !gaveUp && question.answerIndex === choice;
     const timeTakenMs = Math.max(0, QUESTION_WINDOW_MS - (deadline - now));
     const points = computeScore(correct, timeTakenMs);
 
-    await redis.zincrby(LEADERBOARD_KEY, points, req.user!.name);
+    if (!gaveUp) await redis.zincrby(LEADERBOARD_KEY, points, req.user!.name);
 
-    res.json({ correct, points });
+    // The deadline key is already gone, so showing the answer cannot earn points.
+    res.json({ correct, points, answerIndex: question.answerIndex });
   } catch (err) {
     console.error("Error submitting answer:", err);
     res.status(500).json({ error: "Failed to process answer" });

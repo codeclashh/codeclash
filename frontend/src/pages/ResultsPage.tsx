@@ -80,6 +80,7 @@ function PracticeSession({ code }: { code: string }) {
   const [name, setName] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const [review, setReview] = useState<{ text: string; options: string[]; choice: number; answerIndex: number }>();
   async function start() {
     setBusy(true); setProblem("");
     try {
@@ -91,8 +92,11 @@ function PracticeSession({ code }: { code: string }) {
   }
   async function answer(choice: number) {
     setBusy(true); setProblem("");
+    const asked = data!.question!;
     try {
-      setData(await roomRequest<Progress>(path + "/answer", { round: data?.round, choice }, token));
+      const next = await roomRequest<Progress & { answerIndex: number }>(path + "/answer", { round: data?.round, choice }, token);
+      setReview({ ...asked, choice, answerIndex: next.answerIndex });
+      setData(next);
     } catch (e) { setProblem((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -105,10 +109,18 @@ function PracticeSession({ code }: { code: string }) {
       <label className="field">Nickname<input className="input" required maxLength={32} value={name} onChange={e => setName(e.target.value)} /></label>
       <button className="btn btn-primary" disabled={busy || !name.trim()}>Start challenge</button>
     </form>}
-    {data?.question && <section className="card quiz-stack">
+    {review && <section className="card quiz-stack">
+      <h2 className="question-text">{review.text}</h2>
+      <div className="options-grid">{review.options.map((option, i) => <button key={i} disabled
+        className={"option-btn " + (i === review.answerIndex ? "selected-correct" : i === review.choice ? "selected-wrong" : "dimmed")}>{option}</button>)}</div>
+      <p className={"banner " + (review.choice === review.answerIndex ? "banner-success" : "banner-error")} role="status">
+        {review.choice === review.answerIndex ? "Correct!" : "Not quite. The answer was “" + review.options[review.answerIndex] + "”."}</p>
+      <button className="btn btn-primary" onClick={() => setReview(undefined)}>{data?.question ? "Next question" : "See my score"}</button>
+    </section>}
+    {!review && data?.question && <section className="card quiz-stack">
       <span>Question {(data.round ?? 0) + 1} of {data.total}</span><h2>{data.question.text}</h2>
       <div className="options-grid">{data.question.options.map((option, i) => <button key={i} className="option-btn" disabled={busy} onClick={() => void answer(i)}>{option}</button>)}</div>
     </section>}
-    {data && data.round === data.total && <section className="card"><h2>Challenge complete</h2><p>{data.correct} of {data.total} correct</p></section>}
+    {!review && data && data.round === data.total && <section className="card"><h2>Challenge complete</h2><p>{data.correct} of {data.total} correct</p></section>}
   </div></main>;
 }

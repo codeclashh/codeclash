@@ -104,5 +104,5 @@ resultsRouter.post("/rooms/practice/:code/answer", (req, res) => {
     SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM room_answers WHERE player = ?) = ?
     ON CONFLICT(player, round) DO NOTHING`).run(player.id, round, choice, Number(correct), player.id, round);
   if (!saved.changes) { res.status(409).json({ error: "This attempt has advanced. Refresh to resume." }); return; }
-  res.json(progress(task, String(player.id)));
+  res.json({ ...progress(task, String(player.id)), answerIndex: task.questions[round].answerIndex });
 });

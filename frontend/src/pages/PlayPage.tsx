@@ -20,12 +20,14 @@ export function PlayPage() {
   const [questionNumber, setQuestionNumber] = useState(0);
   const [streak, setStreak] = useState(0);
   const [sessionScore, setSessionScore] = useState(0);
+  const [expired, setExpired] = useState<{ round: number; answerIndex: number }>();
 
   const loadQuestion = useCallback(async () => {
     setLoading(true);
     setError(null);
     setResult(null);
     setSelectedChoice(null);
+    setExpired(undefined);
     try {
       const { question: next } = await fetchNextQuestion();
       const span = Math.max(1_000, next.deadline - Date.now());
@@ -75,6 +77,18 @@ export function PlayPage() {
       : secondsLeft <= 5
         ? "var(--warning)"
         : "var(--accent)";
+
+  // Running out of time ends the streak and asks the server for the answer.
+  useEffect(() => {
+    if (!timeUp || !question || selectedChoice !== null) return;
+    setStreak(0);
+    submitAnswer(question.id, null)
+      .then(r => setExpired({ round: questionNumber, answerIndex: r.answerIndex }))
+      .catch(() => {});
+  }, [timeUp]);
+
+  const answerIndex = result?.answerIndex ?? (expired?.round === questionNumber ? expired.answerIndex : undefined);
+  const answerNote = answerIndex === undefined ? "" : " The answer was " + LETTERS[answerIndex] + ".";
 
   const cycleIndex = questionNumber > 0 ? ((questionNumber - 1) % 10) + 1 : 0;
 
@@ -218,14 +232,8 @@ export function PlayPage() {
                 {question.options.map((optionText, idx) => {
                   const isSelected = selectedChoice === idx;
                   let stateClass = "";
-                  if (result !== null) {
-                    if (isSelected) {
-                      stateClass = result.correct
-                        ? "selected-correct"
-                        : "selected-wrong";
-                    } else {
-                      stateClass = "dimmed";
-                    }
+                  if (answerIndex !== undefined) {
+                    stateClass = idx === answerIndex ? "selected-correct" : isSelected ? "selected-wrong" : "dimmed";
                   } else if (timeUp) {
                     stateClass = "dimmed";
                   }
@@ -263,7 +271,7 @@ export function PlayPage() {
                     ) : (
                       <XCircle size={18} aria-hidden="true" />
                     )}
-                    {result.correct ? "Correct!" : "Wrong answer."}
+                    {result.correct ? "Correct!" : "Wrong answer." + answerNote}
                   </span>
                   <span className="mono">+{result.points} pts</span>
                 </div>
@@ -273,7 +281,7 @@ export function PlayPage() {
                 <div className="banner banner-warning">
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                     <Clock size={18} aria-hidden="true" />
-                    Time&apos;s up! Options are locked for this round.
+                    Time&apos;s up!{answerNote}
                   </span>
                   <span className="mono">+0 pts</span>
                 </div>

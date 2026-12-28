@@ -28,7 +28,7 @@ it("keeps independent practice attempts and reports scoped to their quiz snapsho
   const answer = (token: string, round: number, choice: number) => api.post(path + "/answer")
     .set("X-Player-Token", token).send({ round, choice });
   await answer(first, 1, 0).expect(409);
-  await answer(first, 0, 2).expect(200);
+  expect((await answer(first, 0, 2).expect(200)).body.answerIndex).toBe(0);
   await answer(first, 0, 0).expect(409);
   const next = await api.get(path).set("X-Player-Token", first).expect(200);
   expect(next.body.question).toEqual({ text: "Second?", options: quiz.questions[1].options });

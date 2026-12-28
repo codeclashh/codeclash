@@ -152,7 +152,7 @@ export async function mockFetchNextQuestion(): Promise<{
 
 export async function mockSubmitAnswer(
   questionId: string,
-  choice: number
+  choice: number | null
 ): Promise<AnswerResult> {
   const deadline = deadlines.get(questionId);
   if (!deadline) {
@@ -160,7 +160,7 @@ export async function mockSubmitAnswer(
   }
   deadlines.delete(questionId);
   const now = Date.now();
-  if (now > deadline) {
+  if (choice !== null && now > deadline) {
     throw new Error("Answer submitted too late");
   }
 
@@ -169,10 +169,12 @@ export async function mockSubmitAnswer(
   const remainingMs = Math.max(0, Math.min(QUESTION_WINDOW_MS, deadline - now));
   const points = correct ? 100 + Math.round((remainingMs / QUESTION_WINDOW_MS) * 50) : 0;
 
-  const playerName = mockUser?.name ?? "Abel Tadesse";
-  leaderboardMap.set(playerName, (leaderboardMap.get(playerName) ?? 0) + points);
+  if (choice !== null) {
+    const playerName = mockUser?.name ?? "Abel Tadesse";
+    leaderboardMap.set(playerName, (leaderboardMap.get(playerName) ?? 0) + points);
+  }
 
-  return { correct, points };
+  return { correct, points, answerIndex: q?.answerIndex ?? 0 };
 }
 
 export async function mockFetchLeaderboard(): Promise<LeaderboardEntry[]> {

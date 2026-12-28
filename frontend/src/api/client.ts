@@ -233,7 +233,7 @@ export async function fetchNextQuestion(): Promise<{
 
 export async function submitAnswer(
   questionId: string,
-  choice: number
+  choice: number | null
 ): Promise<AnswerResult> {
   if (USE_MOCK) {
     return mockSubmitAnswer(questionId, choice);

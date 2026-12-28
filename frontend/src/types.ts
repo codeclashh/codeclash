@@ -19,6 +19,7 @@ export interface Question {
 export interface AnswerResult {
   correct: boolean;
   points: number;
+  answerIndex: number;
 }
 
 export interface LeaderboardEntry {
