@@ -330,6 +330,7 @@ describe("Auth, /api/auth/me, Role, CSRF & CORS", () => {
       .get("/api/auth/me")
       .set("Origin", "https://evil.example.com")
       .set("Authorization", bearer("user"));
-    expect(badRes.status).toBe(500);
+    expect(badRes.status).toBe(403);
+    expect(badRes.headers["access-control-allow-origin"]).toBeUndefined();
   });
 });

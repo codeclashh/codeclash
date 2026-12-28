@@ -5,6 +5,9 @@ import { describe, it, expect, beforeAll } from "vitest";
 import request from "supertest";
 import { bearer } from "./helpers";
 
+// Other test files run at the same time and warm the shared cache, so this one uses its own database.
+process.env.REDIS_URL = process.env.REDIS_URL!.replace(/\/\d+$/, "/14");
+
 let app: any;
 beforeAll(async () => {
   app = (await import("../src/app")).app;
@@ -13,7 +16,7 @@ beforeAll(async () => {
   if (createClient) {
     const c = createClient({ url: process.env.REDIS_URL });
     await c.connect();
-    await c.flushDb();
+    await c.del("questions:pool");
     await c.quit();
   }
 });

@@ -14,14 +14,18 @@ export interface Question {
   text: string;
   options: [string, string, string, string] | string[];
   deadline: number;
+  serverTime?: number;
 }
 
 export interface AnswerResult {
   correct: boolean;
   points: number;
+  answerIndex: number;
 }
 
 export interface LeaderboardEntry {
+  rank: number;
+  you: boolean;
   name: string;
   score: number;
 }
@@ -34,6 +38,8 @@ export interface CacheStats {
 export type CacheStatus = "HIT" | "MISS" | null;
 
 export interface NewQuestionPayload {
+  explanation?: string;
+  excerpt?: string;
   category?: string;
   text: string;
   options: [string, string, string, string];
@@ -43,4 +49,21 @@ export interface NewQuestionPayload {
 export interface CreatedQuestion extends NewQuestionPayload {
   id: string;
   category: string;
+}
+
+export interface QuizDraft {
+  status?: "draft" | "published";
+  title: string;
+  questions: NewQuestionPayload[];
+}
+export interface SavedQuiz extends QuizDraft {
+  id: string;
+  revision: number;
+  status: "draft" | "published";
+}
+export interface QuizSummary {
+  id: string;
+  title: string;
+  questionCount: number;
+  status: "draft" | "published";
 }

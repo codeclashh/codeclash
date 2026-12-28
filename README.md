@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/codeclashh/codeclash/actions/workflows/ci.yml/badge.svg)](https://github.com/codeclashh/codeclash/actions/workflows/ci.yml)
 
-Timed tech-trivia web app. React + TypeScript + Vite, Node + Express + TypeScript, Redis.
+A party trivia game: join with a six-digit code, host a match, or play solo. React + TypeScript + Vite, Node + Express + TypeScript, Redis.
 
 ## Run
 
@@ -13,7 +13,9 @@ docker compose up -d redis  # Redis on :6379
 (cd frontend && npm ci && npm run dev)   # http://localhost:5173
 ```
 
-Full stack in Docker (once the Dockerfiles exist): `docker compose --profile full up --build`.
+The API reads `backend/.env` first, then the `.env` in the repository root. It will not start without `JWT_SECRET`.
+
+Full stack in Docker: `docker compose --profile full up --build`. `GET /health` reports whether the API is up.
 
 Tests: `cd backend && npm test` (needs Redis running). Repo checks: `./scripts/check-repo.sh`.
 
@@ -26,11 +28,12 @@ Tests: `cd backend && npm test` (needs Redis running). Repo checks: `./scripts/c
 
 ## Security measures
 - **XSS:** React escapes output, no `dangerouslySetInnerHTML`, security headers (helmet/CSP), refresh token in HttpOnly cookie.
-- **CSRF:** `GET /api/csrf` token required on state-changing requests; SameSite cookies.
+- **CSRF:** `GET /api/csrf` token required on state-changing API requests, and requests from other origins are refused.
 - **CORS:** strict allow-list, only `FRONTEND_ORIGIN`, credentials enabled.
 - **Dependency scan:** `npm audit --audit-level=high` in CI + weekly Dependabot.
 - **Secret scan:** gitleaks in CI, `.env` git-ignored, `.env.example` has names only.
-- **Refresh rotation:** every `/auth/refresh` issues a new refresh token and invalidates the old one.
+- **Refresh rotation:** every `/auth/refresh` issues a new refresh token and invalidates the old one. Tabs in one browser take turns, so opening several does not sign you out.
+- **Deployment:** in production the session and CSRF cookies are `SameSite=None; Secure`, so the frontend and the API can live on different sites, such as Vercel and Render. Browsers that block third-party cookies, such as Safari, still need both on one site (for example `play.example.com` and `api.example.com`).
 
 ## Repo checks (secrets)
 ```bash
@@ -40,9 +43,53 @@ gitleaks detect --source . --no-banner       # or: docker run --rm -v "$PWD:/rep
 ```
 
 ## 2-minute demo script
-1. (0:00) Open http://localhost:5173, click **Sign in with Google** as a normal user.
+1. (0:00) Open http://localhost:5173, click **Sign in with Google** as a normal user, then **Start playing**.
 2. (0:20) Start a question; answer before the countdown ends and show the points awarded and leaderboard.
 3. (0:50) Open DevTools > Network on `/api/questions/next`: first call `X-Cache: MISS`, reload, `X-Cache: HIT`; show `/api/cache-stats`.
 4. (1:10) Visit `/admin` as the user: blocked (403 / redirect).
-5. (1:25) Log out, log in as an admin (listed in `ADMIN_EMAILS`), add a question via the admin page.
+5. (1:25) Log out, log in as an admin (listed in `ADMIN_EMAILS`), add a question via the admin page, then delete it.
 6. (1:45) Open the GitHub **Actions** tab: show the green CI run (build-test + security).
+
+### Decks
+
+Use Node.js 24 for the backend. Sign in and open **My decks** to create, edit, save, and preview an ordered deck. Each account has its own library. SQLite stores decks in `storage/quizzes.sqlite` relative to the backend working directory. Set `QUIZ_DB_PATH` to override it. Docker Compose mounts a named volume for this data. Development mock mode stores decks in the current browser per mock account. The API and database still call a deck a `quiz`.
+
+### AI generation and publishing
+
+Set `QUIZ_AI_API_KEY` in the backend environment (or `backend/.env` for local development), then restart the API. The default provider is OpenAI with `gpt-4o-mini`. Override `QUIZ_AI_MODEL` and `QUIZ_AI_ENDPOINT` for a compatible chat-completions endpoint supporting JSON mode. Run the frontend with mock mode off for generation.
+
+Open **My decks → Generate with AI**. Paste source material, choose a difficulty and request 1–10 questions. Generation appends editable questions. Each includes a suggested key, explanation and a supporting quote checked against the input. Regeneration replaces one question using the current material, or its saved excerpt after reopening. The full source material is sent to the provider and stays out of the database. **Publish deck** saves the reviewed version in your private library. **Save draft** returns it to draft status.
+
+### Matches
+
+With the backend connected, open **My decks** and choose **Host match** on a published deck. Pick **Classic** or **Orbit Relay** and the number of questions, then open the lobby. Players enter the six-digit code on the home page, or scan the QR code, and pick a nickname without creating an account. Joining closes when the host selects **Start match**. The lobby and scoreboard update by polling. Refreshing the same tab resumes the player's session. Matches keep a snapshot of the deck and store answers and scores in the SQLite database.
+
+**Limits:** a lobby holds 100 players, and the host can remove anyone before the match starts. Failed join attempts are limited to 20 a minute per address. Behind a hosting proxy, such as on Render, set `TRUST_PROXY=1`, or every visitor shares one limit.
+
+**Classic:** everyone answers the same question. It closes after 15 seconds, or sooner once every player has answered. Only then does the server send the correct answer, the number of picks for each choice and the round's points. The host advances to the next question after that. A correct answer earns 100 points plus up to 50 for speed.
+
+After each question players see their rank, how far behind the next player they are, and any streak of correct answers.
+
+**Rematch:** both modes end on a podium. The host can select **Rematch** to open a new lobby with the same deck and settings. Players join it with one button and keep their nickname.
+
+**Nicknames:** a repeated nickname gets a number, so the second Sam becomes “Sam 2”.
+
+**Leaderboard:** points from a finished Classic match are added to the global leaderboard for players who were signed in when they joined. Guests are not counted, because anyone can type any nickname, and neither is the host. An account counts once per match. Scores belong to accounts, so players who share a name get separate rows, and your own row is shown even below the top ten.
+
+**Orbit Relay:** players advance independently. A correct answer lets them bank two stars or risk the move for a four-star bonus on their next correct response (the bonus expires if that response is wrong).
+
+### Match recap and friend challenges
+
+After a match, select **View match recap**, or open **My decks → Match history**. The host sees each player's choices, how often each option was picked, and how many answers were missing.
+
+Select **Challenge a friend** on a published deck and share the link from its recap. In local development the link uses your network address, so it opens on other devices. Friends enter a nickname and answer at their own pace. Refreshing the same tab resumes the attempt. Each challenge keeps a snapshot: edit and publish the source deck, then challenge again to share the updated questions.
+
+### Solo play
+
+**Play solo** asks timed questions from the built-in tech set, which counts on the leaderboard. A round is ten questions, and skipping one counts as a miss. Pick one of your published decks to practise it instead; those scores stay off the leaderboard. The correct answer is shown after each question. Questions that admins add are stored in the database, and admins can delete them on the same page.
+
+Deleting a deck in **My decks** cannot be undone. Past match recaps and shared challenges keep their own copy of the questions.
+
+### Playing on a local network
+
+Build the frontend (`cd frontend && npm run build`) before starting the API. The development API serves the compiled player pages and assets on its own port. Players on the same network can scan the lobby QR code or open the displayed link. If a computer has multiple network adapters, set `STUDENT_ORIGIN` to its reachable player-facing origin. For deployment, set it to the public frontend origin and configure the frontend API URL as usual.

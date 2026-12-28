@@ -13,7 +13,7 @@ export const corsMiddleware = cors({
       callback(null, true);
       return;
     }
-    callback(new Error(`Origin ${origin} not allowed by CORS`));
+    callback(Object.assign(new Error(`Origin ${origin} not allowed by CORS`), { status: 403 }));
   },
   credentials: true,
   exposedHeaders: ["X-Cache"],
@@ -28,6 +28,15 @@ export const helmetMiddleware = helmet({
       upgradeInsecureRequests: null,
     },
   },
+});
+
+// Every page load refreshes the session, and a whole party can share one address.
+export const sessionRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 1000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests, please try again later" },
 });
 
 export const authRateLimiter = rateLimit({

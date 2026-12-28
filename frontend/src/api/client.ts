@@ -1,3 +1,4 @@
+import type { QuizDraft, QuizSummary, SavedQuiz } from "../types";
 import type {
   AnswerResult,
   AuthUser,
@@ -10,6 +11,8 @@ import type {
 } from "../types";
 import {
   mockCreateQuestion,
+  mockDeleteQuestion,
+  mockFetchAddedQuestions,
   mockFetchCacheStats,
   mockFetchLeaderboard,
   mockFetchNextQuestion,
@@ -24,7 +27,7 @@ export const USE_MOCK =
   import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === "true";
 
 export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:4000"
+  import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? "http://localhost:4000" : window.location.origin)
 ).replace(/\/$/, "");
 
 export class ApiError extends Error {
@@ -39,11 +42,9 @@ export class ApiError extends Error {
 
 type TokenGetter = () => string | null;
 type TokenSetter = (token: string | null) => void;
-type CacheStatusListener = (status: Exclude<CacheStatus, null>) => void;
 
 let getToken: TokenGetter = () => null;
 let setToken: TokenSetter = () => {};
-let onCacheStatus: CacheStatusListener = () => {};
 
 let cachedCsrfToken: string | null = null;
 let refreshInFlight: Promise<string | null> | null = null;
@@ -56,8 +57,13 @@ export function configureApiAuth(
   setToken = setter;
 }
 
-export function setCacheStatusListener(listener: CacheStatusListener): void {
-  onCacheStatus = listener;
+// fetch rejects with wording that differs by browser, so replace it with something useful.
+async function send(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(API_BASE_URL + path, { ...init, credentials: "include" });
+  } catch {
+    throw new ApiError(0, "Can’t reach the game server. Check your connection and try again.");
+  }
 }
 
 export function clearCsrfToken(): void {
@@ -66,10 +72,7 @@ export function clearCsrfToken(): void {
 
 async function getCsrfToken(): Promise<string> {
   if (cachedCsrfToken) return cachedCsrfToken;
-  const res = await fetch(`${API_BASE_URL}/api/csrf`, {
-    method: "GET",
-    credentials: "include",
-  });
+  const res = await send("/api/csrf", { method: "GET" });
   if (!res.ok) {
     throw new ApiError(res.status, "Failed to fetch CSRF token");
   }
@@ -93,14 +96,15 @@ export async function refreshSession(): Promise<{
     return refreshed;
   }
 
-  const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
-    method: "POST",
-    credentials: "include",
-  });
-  if (!res.ok) {
+  // Each refresh token works once, so tabs opened together take turns instead of ending the session.
+  const refresh = () => send("/auth/refresh", { method: "POST" });
+  const res = await (navigator.locks ? navigator.locks.request("trivia.refresh", refresh) : refresh());
+  // Only a 401 means signed out. Anything else is the server having a bad moment.
+  if (res.status === 401) {
     setToken(null);
     return null;
   }
+  if (!res.ok) throw new ApiError(res.status, await parseErrorMessage(res));
 
   const data = (await res.json()) as { accessToken?: string; user?: AuthUser };
   if (!data.accessToken) {
@@ -112,7 +116,7 @@ export async function refreshSession(): Promise<{
   return { accessToken: data.accessToken, user: data.user };
 }
 
-async function refreshOnce(): Promise<string | null> {
+export async function refreshOnce(): Promise<string | null> {
   if (!refreshInFlight) {
     refreshInFlight = refreshSession()
       .then((session) => session?.accessToken ?? null)
@@ -146,12 +150,15 @@ async function apiFetch(
     headers.set("X-CSRF-Token", csrfToken);
   }
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    method,
-    headers,
-    credentials: "include",
-  });
+  const res = await send(path, { ...options, method, headers });
+
+  if (res.status === 403 && isMutating && !hasRetried && !path.startsWith("/auth/")) {
+    const reason = await parseErrorMessage(res.clone());
+    if (reason === "Invalid CSRF token" || reason === "Missing CSRF token") {
+      clearCsrfToken();
+      return apiFetch(path, options, true);
+    }
+  }
 
   // On 401, call POST /auth/refresh once, update the token, and retry once.
   if (
@@ -187,26 +194,22 @@ export async function logoutSession(): Promise<void> {
     return;
   }
   try {
-    await fetch(`${API_BASE_URL}/auth/logout`, {
-      method: "POST",
-      credentials: "include",
-    });
+    await send("/auth/logout", { method: "POST" });
   } catch {
     // Best-effort server logout
   }
 }
 
-export async function fetchNextQuestion(): Promise<{
+export async function fetchNextQuestion(deck?: string, after?: string): Promise<{
   question: Question;
   cacheStatus: CacheStatus;
 }> {
   if (USE_MOCK) {
-    const result = await mockFetchNextQuestion();
-    onCacheStatus(result.cacheStatus);
-    return result;
+    return mockFetchNextQuestion();
   }
 
-  const res = await apiFetch("/api/questions/next");
+  const query = new URLSearchParams({ ...(deck && { deck }), ...(after && { after }) });
+  const res = await apiFetch("/api/questions/next?" + query);
   if (!res.ok) {
     throw new ApiError(res.status, await parseErrorMessage(res));
   }
@@ -214,9 +217,6 @@ export async function fetchNextQuestion(): Promise<{
   const rawHeader = res.headers.get("X-Cache")?.toUpperCase();
   const cacheStatus: CacheStatus =
     rawHeader === "HIT" || rawHeader === "MISS" ? rawHeader : null;
-  if (cacheStatus) {
-    onCacheStatus(cacheStatus);
-  }
 
   const question = (await res.json()) as Question;
   return { question, cacheStatus };
@@ -224,7 +224,7 @@ export async function fetchNextQuestion(): Promise<{
 
 export async function submitAnswer(
   questionId: string,
-  choice: number
+  choice: number | null
 ): Promise<AnswerResult> {
   if (USE_MOCK) {
     return mockSubmitAnswer(questionId, choice);
@@ -269,6 +269,19 @@ export async function createQuestion(
   return (await res.json()) as CreatedQuestion;
 }
 
+export async function fetchAddedQuestions(): Promise<CreatedQuestion[]> {
+  if (USE_MOCK) return mockFetchAddedQuestions();
+  const res = await apiFetch("/api/admin/questions");
+  if (!res.ok) throw new ApiError(res.status, await parseErrorMessage(res));
+  return (await res.json()) as CreatedQuestion[];
+}
+
+export async function deleteQuestion(id: string): Promise<void> {
+  if (USE_MOCK) return mockDeleteQuestion(id);
+  const res = await apiFetch("/api/admin/questions/" + encodeURIComponent(id), { method: "DELETE" });
+  if (!res.ok) throw new ApiError(res.status, await parseErrorMessage(res));
+}
+
 export async function fetchCacheStats(): Promise<CacheStats> {
   if (USE_MOCK) {
     return mockFetchCacheStats();
@@ -279,4 +292,100 @@ export async function fetchCacheStats(): Promise<CacheStats> {
     throw new ApiError(res.status, await parseErrorMessage(res));
   }
   return (await res.json()) as CacheStats;
+}
+
+async function quizRequest<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await apiFetch("/api/quizzes" + path, options);
+  if (!response.ok) throw new ApiError(response.status, await parseErrorMessage(response));
+  return response.json();
+}
+
+function mockLibrary() {
+  const user = mockRefresh()?.user;
+  if (!user) throw new Error("Sign in to access your decks.");
+  const key = "codeclash.quizzes." + user.sub;
+  const quizzes: SavedQuiz[] = JSON.parse(localStorage.getItem(key) || "[]");
+  return { key, quizzes };
+}
+
+export async function listQuizzes(): Promise<QuizSummary[]> {
+  if (USE_MOCK) return mockLibrary().quizzes.map(q => ({ ...q, questionCount: q.questions.length }));
+  return quizRequest("");
+}
+
+export async function deleteQuiz(id: string): Promise<void> {
+  if (USE_MOCK) {
+    const { key, quizzes } = mockLibrary();
+    localStorage.setItem(key, JSON.stringify(quizzes.filter(q => q.id !== id)));
+    return;
+  }
+  const response = await apiFetch("/api/quizzes/" + encodeURIComponent(id), { method: "DELETE" });
+  if (!response.ok) throw new ApiError(response.status, await parseErrorMessage(response));
+}
+
+export async function loadQuiz(id: string): Promise<SavedQuiz> {
+  if (USE_MOCK) {
+    const quiz = mockLibrary().quizzes.find(q => q.id === id);
+    if (!quiz) throw new Error("Deck not found");
+    return quiz;
+  }
+  return quizRequest("/" + encodeURIComponent(id));
+}
+
+export async function saveQuiz(draft: QuizDraft, id?: string, revision?: number): Promise<{ id: string; revision: number }> {
+  if (USE_MOCK) {
+    const { key, quizzes } = mockLibrary();
+    const previous = quizzes.find(q => q.id === id);
+    if (id && (!previous || previous.revision !== revision)) throw new Error("Reopen the latest draft before saving.");
+    const quiz: SavedQuiz = { ...draft, status: draft.status || "draft", id: id || crypto.randomUUID(), revision: (revision || 0) + 1 };
+    localStorage.setItem(key, JSON.stringify([quiz, ...quizzes.filter(q => q.id !== id)]));
+    return quiz;
+  }
+  return quizRequest(id ? "/" + encodeURIComponent(id) : "", {
+    method: id ? "PUT" : "POST", body: JSON.stringify({ ...draft, revision }),
+  });
+}
+
+export async function generateQuestions(notes: string, level: string, count: number, replace?: string): Promise<NewQuestionPayload[]> {
+  if (USE_MOCK) throw new Error("AI generation requires the connected backend. Start the frontend with VITE_USE_MOCK=false.");
+  const result = await quizRequest<{ questions: NewQuestionPayload[] }>("/generate", {
+    method: "POST", body: JSON.stringify({ notes, level, count, replace }),
+  });
+  return result.questions;
+}
+
+export interface LiveRoom {
+  game: "classic" | "orbit";
+  studentOrigin?: string;
+  flight?: { step: number; pending: boolean; lastCorrect: boolean | null; boosted: boolean;
+    question: { text: string; options: string[] } | null };
+  code: string;
+  title: string;
+  round: number;
+  total: number;
+  deadline: number;
+  serverTime: number;
+  players: { id: string; nickname: string; answered: number; score: number; streak: number }[];
+  nextCode: string | null;
+  playerId?: string;
+  question: { text: string; options: string[] } | null;
+  answer: { choice: number; points?: number } | null;
+  reveal: { answerIndex: number; counts: number[] } | null;
+}
+export async function roomRequest<T>(path: string, body?: object, playerToken?: string): Promise<T> {
+  if (USE_MOCK) throw new Error("Live rooms require the connected backend. Start the frontend with VITE_USE_MOCK=false.");
+  const response = await apiFetch("/api/rooms" + path, {
+    method: body ? "POST" : "GET",
+    headers: playerToken ? { "X-Player-Token": playerToken } : {},
+    body: body && JSON.stringify(body),
+  });
+  if (!response.ok) throw new ApiError(response.status, await parseErrorMessage(response));
+  return response.json();
+}
+
+export async function startTeacherPreview(): Promise<string> {
+  const csrf = await getCsrfToken();
+  const response = await apiFetch("/auth/preview", { method: "POST", headers: { "X-CSRF-Token": csrf } }, true);
+  if (!response.ok) throw new Error(await parseErrorMessage(response));
+  return (await response.json()).accessToken;
 }
