@@ -19,6 +19,18 @@ quizzesRouter.get("/quizzes", (req, res) => {
   res.json(rows);
 });
 
+quizzesRouter.delete("/quizzes/:id", (req, res) => {
+  const db = database();
+  const id = String(req.params.id);
+  if (!db.prepare("DELETE FROM quizzes WHERE id = ? AND owner = ?").run(id, req.user!.sub).changes) {
+    res.status(404).json({ error: "Deck not found" });
+    return;
+  }
+  // Matches and challenges keep their own copy of the questions; only drop the link to the deck.
+  db.prepare("UPDATE rooms SET quiz_id = NULL WHERE quiz_id = ?").run(id);
+  res.status(204).end();
+});
+
 quizzesRouter.get("/quizzes/:id", (req, res) => {
   const row = database().prepare("SELECT id, title, status, questions, revision FROM quizzes WHERE id = ? AND owner = ?")
     .get(String(req.params.id), req.user!.sub);

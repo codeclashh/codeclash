@@ -209,3 +209,19 @@ it("adds a finished match to the leaderboard for signed-in players only, never t
     expect(record.mock.calls).toEqual([[LEADERBOARD_KEY, points, "tester"]]);
   } finally { vi.restoreAllMocks(); }
 });
+
+it("deletes a deck for its owner only, keeping finished recaps", async () => {
+  const match = await classicMatch(1);
+  await match.join("Ana").expect(201);
+  await match.advance(-1);
+  await match.advance(0);
+  const report = () => match.api.get(match.path + "/report").set("Authorization", match.owner).expect(200);
+  const quizId = (await report()).body.quizId;
+  const remove = (auth: string) => match.api.delete("/api/quizzes/" + quizId).set("Authorization", auth);
+  await remove(bearer("admin")).expect(404);
+  await remove(match.owner).expect(204);
+  await remove(match.owner).expect(404);
+  const after = (await report()).body;
+  expect(after.quizId).toBeNull();
+  expect(after.questions).toHaveLength(1);
+});

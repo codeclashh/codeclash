@@ -309,6 +309,16 @@ export async function listQuizzes(): Promise<QuizSummary[]> {
   return quizRequest("");
 }
 
+export async function deleteQuiz(id: string): Promise<void> {
+  if (USE_MOCK) {
+    const { key, quizzes } = mockLibrary();
+    localStorage.setItem(key, JSON.stringify(quizzes.filter(q => q.id !== id)));
+    return;
+  }
+  const response = await apiFetch("/api/quizzes/" + encodeURIComponent(id), { method: "DELETE" });
+  if (!response.ok) throw new ApiError(response.status, await parseErrorMessage(response));
+}
+
 export async function loadQuiz(id: string): Promise<SavedQuiz> {
   if (USE_MOCK) {
     const quiz = mockLibrary().quizzes.find(q => q.id === id);

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { generateQuestions, roomRequest, listQuizzes, loadQuiz, saveQuiz } from "../api/client";
+import { deleteQuiz, generateQuestions, roomRequest, listQuizzes, loadQuiz, saveQuiz } from "../api/client";
 import type { NewQuestionPayload, QuizDraft, QuizSummary } from "../types";
 
 const blankQuestion = (): NewQuestionPayload => ({ text: "", options: ["", "", "", ""], answerIndex: 0 });
@@ -22,6 +22,16 @@ export function QuizLibrary() {
     finally { setHosting(false); }
   }
   const [rows, setRows] = useState<QuizSummary[]>();
+  const [doomed, setDoomed] = useState<string>();
+  async function remove(id: string) {
+    setHosting(true);
+    setError("");
+    try {
+      await deleteQuiz(id);
+      setRows(current => current?.filter(row => row.id !== id));
+    } catch (e) { setError(message(e)); }
+    finally { setHosting(false); setDoomed(undefined); }
+  }
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
@@ -38,6 +48,12 @@ export function QuizLibrary() {
       <Link className="quiz-link" to={"/quizzes/" + row.id}><strong>{row.title}</strong></Link><span>{row.status === "published" ? "Published" : "Draft"} · {row.questionCount} questions</span>
       {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => { setSetup(row); setLength(row.questionCount); }}>Host match</button>}
       {row.status === "published" && <button className="btn btn-secondary" disabled={hosting} onClick={() => void launch(row.id, true)}>Challenge a friend</button>}
+      <button className="btn btn-ghost" disabled={hosting} onClick={() => setDoomed(row.id)}>Delete</button>
+      {doomed === row.id && <section className="mission-setup quiz-stack" role="alert">
+        <p>Delete “{row.title}”? This can’t be undone. Past match recaps stay, and challenge links you shared keep working.</p>
+        <div className="quiz-actions"><button className="btn btn-primary" disabled={hosting} onClick={() => void remove(row.id)}>Delete deck</button>
+          <button className="btn btn-ghost" onClick={() => setDoomed(undefined)}>Keep it</button></div>
+      </section>}
       {setup?.id === row.id && <section className="mission-setup quiz-stack">
         <h2>Choose your game</h2>
         <label className="field">Game mode<select className="select" value={game} onChange={e => setGame(e.target.value)}>
