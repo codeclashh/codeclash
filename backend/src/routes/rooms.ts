@@ -19,18 +19,34 @@ function readRoom(code: string) {
 }
 type Room = NonNullable<ReturnType<typeof readRoom>>;
 
+// A question closes when its timer ends or everyone has answered. Only then is the answer sent.
+function revealRound(room: Room, q: RoundQuestion, now: number) {
+  const db = database();
+  const picks = db.prepare(`SELECT a.choice FROM room_answers a JOIN room_players p ON p.id = a.player
+    WHERE p.code = ? AND a.round = ?`).all(room.code, room.round);
+  const joined = Number(db.prepare("SELECT COUNT(*) AS total FROM room_players WHERE code = ?").get(room.code)!.total);
+  if (now < room.deadline && (!joined || picks.length < joined)) return null;
+  return { answerIndex: q.answerIndex, counts: q.options.map((_, i) => picks.filter(p => p.choice === i).length) };
+}
+
 function view(room: Room, player?: string) {
   const q = room.game === "classic" ? room.questions[room.round] : undefined;
-  const players = database().prepare(`SELECT p.id, p.nickname, COUNT(a.round) AS answered, COALESCE(SUM(a.points), 0) AS score
+  const now = Date.now();
+  const reveal = q ? revealRound(room, q, now) : null;
+  // While a question is open its points stay secret, or the scoreboard gives the answer away.
+  const hidden = q && !reveal ? room.round : -1;
+  const players = database().prepare(`SELECT p.id, p.nickname, COUNT(a.round) AS answered,
+    COALESCE(SUM(CASE WHEN a.round = ? THEN 0 ELSE a.points END), 0) AS score
     FROM room_players p LEFT JOIN room_answers a ON a.player = p.id
-    WHERE p.code = ? GROUP BY p.id ORDER BY score DESC, p.rowid`).all(room.code);
+    WHERE p.code = ? GROUP BY p.id ORDER BY score DESC, p.rowid`).all(hidden, room.code);
   const answer = player && database().prepare("SELECT choice, points FROM room_answers WHERE player = ? AND round = ?")
     .get(player, room.round);
   return {
     game: room.game,
     flight: room.game === "orbit" && player && room.round === 0 ? flight(room, player) : null,
     code: room.code, title: room.title, round: room.round, total: room.questions.length,
-    deadline: room.deadline, serverTime: Date.now(), players, playerId: player, answer: answer || null,
+    deadline: room.deadline, serverTime: now, players, playerId: player, reveal,
+    answer: answer ? (hidden < 0 ? answer : { choice: answer.choice }) : null,
     question: q ? { text: q.text, options: q.options } : null,
   };
 }

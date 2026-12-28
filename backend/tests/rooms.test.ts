@@ -40,13 +40,21 @@ it("isolates rooms and players, snapshots questions, and scores each round once 
   const pair = await Promise.all([answer(first, alice, 0, 0), answer(first, alice, 0, 0)]);
   expect(pair.map(r => r.status).sort()).toEqual([200, 409]);
   const player = (await api.get(base + first + "/player").set("X-Player-Token", alice).expect(200)).body;
-  expect(player.answer.points).toBeGreaterThan(0);
-  expect(player.players.map((p: { score: number }) => p.score)).toEqual([player.answer.points, 0]);
+  // Bob has not answered yet, so Alice learns nothing about whether she was right.
+  expect(player.reveal).toBeNull();
+  expect(player.answer).toEqual({ choice: 0 });
+  expect(player.players.map((p: { score: number }) => p.score)).toEqual([0, 0]);
   const other = await answer(second, cam, 0, 1).expect(200);
   expect(other.body.players).toHaveLength(1);
   expect(other.body.players[0].score).toBe(0);
   vi.spyOn(Date, "now").mockReturnValue(start.body.deadline + 1);
-  try { await answer(first, bob, 0, 0).expect(409); }
+  try {
+    await answer(first, bob, 0, 0).expect(409);
+    const closed = (await api.get(base + first + "/player").set("X-Player-Token", alice).expect(200)).body;
+    expect(closed.reveal).toEqual({ answerIndex: 0, counts: [1, 0, 0, 0] });
+    expect(closed.answer.points).toBeGreaterThan(0);
+    expect(closed.players.map((p: { score: number }) => p.score)).toEqual([closed.answer.points, 0]);
+  }
   finally { vi.restoreAllMocks(); }
   await advance(first, 0).expect(200);
   await answer(first, bob, 0, 0).expect(409);
@@ -88,4 +96,33 @@ it("lets pilots progress independently and spend each earned move once", async (
   await advance(0).expect(200);
   const report = await api.get(path + "/report").set("Authorization", owner).expect(200);
   expect(report.body.questions.map((q: {counts: number[]}) => q.counts)).toEqual([[1,0,0,0],[0,1,0,0]]);
+});
+
+it("reveals as soon as everyone has answered and keeps earlier points while the next question is open", async () => {
+  const api = request(app);
+  const owner = bearer("user");
+  const questions = ["One?", "Two?"].map(text => ({ text, options: ["A", "B", "C", "D"], answerIndex: 2 }));
+  const quiz = await api.post("/api/quizzes").set("Authorization", owner).send({ title: "Quick", questions, status: "published" });
+  const room = await api.post("/api/rooms").set("Authorization", owner).send({ quizId: quiz.body.id }).expect(201);
+  const path = "/api/rooms/" + room.body.code;
+  const join = async (nickname: string) => (await api.post(path + "/join").send({ nickname }).expect(201)).body.token;
+  const [ana, ben] = [await join("Ana"), await join("Ben")];
+  const advance = (round: number) => api.post(path + "/advance").set("Authorization", owner).send({ round });
+  const answer = (token: string, round: number, choice: number) =>
+    api.post(path + "/answer").set("X-Player-Token", token).send({ round, choice });
+  const host = () => api.get(path + "/host").set("Authorization", owner).expect(200);
+  await advance(-1).expect(200);
+  await answer(ana, 0, 2).expect(200);
+  expect((await host()).body.reveal).toBeNull();
+  const last = (await answer(ben, 0, 1).expect(200)).body;
+  expect(last.reveal).toEqual({ answerIndex: 2, counts: [0, 1, 1, 0] });
+  expect(last.answer.points).toBe(0);
+  const scores = (body: { players: { score: number }[] }) => body.players.map(p => p.score);
+  const afterFirst = scores(last);
+  expect(afterFirst[0]).toBeGreaterThan(0);
+  await advance(0).expect(200);
+  await answer(ana, 1, 2).expect(200);
+  const open = (await host()).body;
+  expect(open.reveal).toBeNull();
+  expect(scores(open)).toEqual(afterFirst);
 });
