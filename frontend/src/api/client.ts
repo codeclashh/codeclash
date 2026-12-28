@@ -351,7 +351,8 @@ export interface LiveRoom {
   total: number;
   deadline: number;
   serverTime: number;
-  players: { id: string; nickname: string; answered: number; score: number }[];
+  players: { id: string; nickname: string; answered: number; score: number; streak: number }[];
+  nextCode: string | null;
   playerId?: string;
   question: { text: string; options: string[] } | null;
   answer: { choice: number; points?: number } | null;

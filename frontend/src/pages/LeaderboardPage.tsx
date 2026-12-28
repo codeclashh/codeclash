@@ -51,7 +51,8 @@ export function LeaderboardPage() {
             <p className="page-subtitle">
               {updatedAt
                 ? `Last updated: ${formatUtcTimestamp(updatedAt)}`
-                : "Fetching live Redis rankings..."}
+                : "Fetching rankings…"}
+              {" · Solo play and Classic matches"}
             </p>
           </div>
 
