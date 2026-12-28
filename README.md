@@ -28,12 +28,12 @@ Tests: `cd backend && npm test` (needs Redis running). Repo checks: `./scripts/c
 
 ## Security measures
 - **XSS:** React escapes output, no `dangerouslySetInnerHTML`, security headers (helmet/CSP), refresh token in HttpOnly cookie.
-- **CSRF:** `GET /api/csrf` token required on state-changing requests; SameSite cookies.
+- **CSRF:** `GET /api/csrf` token required on state-changing API requests, and requests from other origins are refused.
 - **CORS:** strict allow-list, only `FRONTEND_ORIGIN`, credentials enabled.
 - **Dependency scan:** `npm audit --audit-level=high` in CI + weekly Dependabot.
 - **Secret scan:** gitleaks in CI, `.env` git-ignored, `.env.example` has names only.
 - **Refresh rotation:** every `/auth/refresh` issues a new refresh token and invalidates the old one. Tabs in one browser take turns, so opening several does not sign you out.
-- **Deployment:** session cookies are `SameSite=Lax`, so serve the frontend and the API from the same site (for example `play.example.com` and `api.example.com`).
+- **Deployment:** in production the session and CSRF cookies are `SameSite=None; Secure`, so the frontend and the API can live on different sites, such as Vercel and Render. Browsers that block third-party cookies, such as Safari, still need both on one site (for example `play.example.com` and `api.example.com`).
 
 ## Repo checks (secrets)
 ```bash

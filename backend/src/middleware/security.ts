@@ -3,7 +3,7 @@ import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 
 export function getAllowedOrigin(): string {
-  return process.env.FRONTEND_ORIGIN || "http://localhost:5173";
+  return (process.env.FRONTEND_ORIGIN || "http://localhost:5173").replace(/\/$/, "");
 }
 
 export const corsMiddleware = cors({

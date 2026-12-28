@@ -24,10 +24,15 @@ export function csrfTokenHandler(req: Request, res: Response): void {
       ? existing
       : crypto.randomBytes(24).toString("hex");
 
+  // Cross-site frontend (Vercel) calling this API (Render) needs
+  // SameSite=None; Secure or the CSRF cookie is never sent back.
+  const crossSite =
+    process.env.NODE_ENV === "production" ||
+    (process.env.FRONTEND_ORIGIN || "").startsWith("https://");
   res.cookie(CSRF_COOKIE, secret, {
     httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    sameSite: crossSite ? "none" : "lax",
+    secure: crossSite,
     path: "/",
   });
 
