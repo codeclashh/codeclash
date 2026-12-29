@@ -354,7 +354,7 @@ export async function generateQuestions(notes: string, level: string, count: num
   return result.questions;
 }
 
-export interface AskedQuestion { text: string; options: string[] }
+export interface AskedQuestion { text: string; options: string[]; audio?: string }
 export interface MoveOption { id: string; label: string; hint?: string; target?: boolean; disabled?: boolean; cell?: number }
 export interface GameTurn {
   n: number;
@@ -422,3 +422,13 @@ export async function api<T = void>(path: string, body?: object, method = body ?
   if (!response.ok) throw new ApiError(response.status, await parseErrorMessage(response));
   return response.status === 204 ? undefined as T : response.json();
 }
+
+export async function uploadAudio(file: File): Promise<string> {
+  if (USE_MOCK) throw new Error("Audio needs the connected backend.");
+  if (file.size > 1024 * 1024) throw new Error("Keep the clip under 1 MB.");
+  const response = await apiFetch("/api/media", { method: "POST", body: file, headers: { "Content-Type": file.type } });
+  if (!response.ok) throw new ApiError(response.status, await parseErrorMessage(response));
+  return (await response.json()).id;
+}
+
+export const mediaUrl = (id: string) => API_BASE_URL + "/api/media/" + encodeURIComponent(id);

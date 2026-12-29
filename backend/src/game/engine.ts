@@ -13,7 +13,7 @@ const FREEZE_S = 7;
 const SHOWN_RIVALS = 10;
 const TEAMS = ["Sun", "Moon"];
 
-export interface Question { text: string; options: string[]; answerIndex: number }
+export interface Question { text: string; options: string[]; answerIndex: number; audio?: string }
 export interface GameRoom {
   code: string; game: string; kind: string; owner: string; title: string; round: number; deadline: number;
   duration: number; nextCode: string | null; questions: Question[];
@@ -44,7 +44,7 @@ export function deal(player: string, n: number, questions: Question[]) {
   const index = lapOrder(lap)[n % total];
   const choices = lap ? shuffled(4, player + ":pick" + n) : [0, 1, 2, 3];
   const q = questions[index];
-  return { index, lap, choices, text: q.text, options: choices.map(i => q.options[i]),
+  return { index, lap, choices, text: q.text, audio: q.audio, options: choices.map(i => q.options[i]),
     answerIndex: choices.indexOf(q.answerIndex) };
 }
 
@@ -283,7 +283,7 @@ export function gameView(room: GameRoom, playerId?: string) {
       n: state.n,
       opensIn: Math.max(0, state.at - now),
       closesIn: game.untimed ? null : Math.max(0, state.at + QUESTION_MS - now),
-      question: !showing && !frozen && now >= state.at ? { text: q.text, options: q.options } : null,
+      question: !showing && !frozen && now >= state.at ? { text: q.text, options: q.options, audio: q.audio } : null,
       reveal: showing ? state.last! : null,
       pick: frozen ? null : state.pick ?? null,
       rivals: needsTarget ? all.filter(p => p.id !== me!.id && (!teamed || p.team !== state.data.team)).slice(0, SHOWN_RIVALS)

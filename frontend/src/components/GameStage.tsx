@@ -2,6 +2,7 @@
 import { Snowflake, Timer } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { LiveRoom, MoveOption } from "../api/client";
+import { QuestionText } from "./QuestionText";
 import { AnswerTiles, LETTERS, plural } from "./ui";
 
 const QUESTION_MS = 15_000;
@@ -94,7 +95,7 @@ export function GameStage({ room, elapsed, remaining, busy, answer, pick }: {
         {questionLeft !== null && <div className={"time-bar" + (questionLeft <= 5000 ? " is-low" : "")} role="timer"
           aria-label={Math.ceil(questionLeft / 1000) + " seconds for this question"}>
           <span style={{ transform: `scaleX(${Math.min(1, questionLeft / QUESTION_MS)})` }} /></div>}
-        <div className="question-block"><h2 className="question-text">{turn.question.text}</h2></div>
+        <QuestionText text={turn.question.text} options={turn.question.options} audio={turn.question.audio} />
         <AnswerTiles key={turn.n} options={turn.question.options} disabled={busy} onPick={answer} />
       </section> : !turn.pick && <p className="muted" role="status">Next question coming…</p>}
     </>}

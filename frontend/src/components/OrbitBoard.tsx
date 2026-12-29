@@ -1,5 +1,6 @@
 import { Rocket, Star, Zap } from "lucide-react";
 import type { LiveRoom } from "../api/client";
+import { QuestionText } from "./QuestionText";
 import { AnswerTiles } from "./ui";
 
 export function OrbitBoard({ room, busy, move }: {
@@ -21,7 +22,7 @@ export function OrbitBoard({ room, busy, move }: {
       {f.lastCorrect === false && <p className="banner banner-error" role="status">Missed that one. Your next flight starts here.</p>}
       <div className="quiz-bar"><strong>Question {f.step + 1} of {room.total}</strong>
         {f.boosted && <span className="chip chip-accent"><Zap size={16} aria-hidden="true" />Worth 4 bonus stars</span>}</div>
-      <h3 className="question-text">{f.question.text}</h3>
+      <QuestionText text={f.question.text} options={f.question.options} audio={f.question.audio} />
       <AnswerTiles key={f.step} options={f.question.options} disabled={busy} onPick={move} />
     </> : <p className="banner banner-success" role="status">Flight complete. Watch the fleet finish.</p>)}
     {room.round >= 0 && <div className="fleet"><h3>Fleet positions</h3>

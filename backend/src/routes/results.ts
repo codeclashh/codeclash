@@ -9,7 +9,7 @@ import { modeById } from "../game/modes";
 import { readRoom } from "./rooms";
 
 export const resultsRouter = Router();
-interface Question { text: string; options: string[]; answerIndex: number }
+interface Question { text: string; options: string[]; answerIndex: number; audio?: string }
 
 resultsRouter.get("/rooms/reports", requireAuth, (req, res) => {
   const db = database();
@@ -95,7 +95,7 @@ function progress(task: Assignment, player: string) {
   const round = Number(result.round);
   const q = task.questions[round];
   return { title: task.title, total: task.questions.length, round, correct: Number(result.correct),
-    question: q ? { text: q.text, options: q.options } : null };
+    question: q ? { text: q.text, options: q.options, audio: q.audio } : null };
 }
 
 resultsRouter.post("/rooms/practice/:code/start", floodLimit, (req, res) => {

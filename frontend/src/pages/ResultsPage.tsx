@@ -2,6 +2,7 @@ import { ArrowLeft, Check, ChevronRight, Download, History, X } from "lucide-rea
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { roomRequest } from "../api/client";
+import { QuestionText } from "../components/QuestionText";
 import { AnswerTiles, CopyField, LETTERS, PlayerShell, plural, usePageTitle } from "../components/ui";
 
 interface Session {
@@ -130,7 +131,7 @@ export function ReportPage() {
 
 interface Progress {
   title: string; total: number; round?: number; correct?: number;
-  question?: { text: string; options: string[] } | null;
+  question?: { text: string; options: string[]; audio?: string } | null;
 }
 export function PracticePage() {
   const { code = "" } = useParams();
@@ -185,7 +186,7 @@ function PracticeSession({ code }: { code: string }) {
     </section>}
     {!review && data?.question && <section className="card quiz-stack">
       <strong>Question {(data.round ?? 0) + 1} of {data.total}</strong>
-      <h2 className="question-text">{data.question.text}</h2>
+      <QuestionText text={data.question.text} options={data.question.options} audio={data.question.audio} />
       <AnswerTiles options={data.question.options} disabled={busy} onPick={i => void answer(i)} />
     </section>}
     {done && <section className="card round-recap"><h2 className="card-title">Challenge complete</h2>

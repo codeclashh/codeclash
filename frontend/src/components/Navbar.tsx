@@ -1,20 +1,23 @@
-import { Layers, LogIn, LogOut, Settings2, Trophy, Zap } from "lucide-react";
+import { Compass, Layers, LogIn, LogOut, Settings2, Trophy, Zap } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
+import { USE_MOCK } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { forgetPage } from "../auth/returnTo";
 import { Brand, getInitials } from "./ui";
 
 const LINKS = [
-  { to: "/join", label: "Join match", icon: LogIn },
-  { to: "/quizzes", label: "My decks", icon: Layers },
-  { to: "/play", label: "Play solo", icon: Zap },
-  { to: "/leaderboard", label: "Leaderboard", icon: Trophy },
+  { to: "/join", label: "Join match", short: "Join", icon: LogIn },
+  { to: "/quizzes", label: "My decks", short: "Decks", icon: Layers },
+  { to: "/discover", label: "Discover", short: "Discover", icon: Compass, connected: true },
+  { to: "/play", label: "Play solo", short: "Solo", icon: Zap },
+  { to: "/leaderboard", label: "Leaderboard", short: "Ranks", icon: Trophy },
 ];
 
 export function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const links = user?.role === "admin" ? [...LINKS, { to: "/admin", label: "Admin", icon: Settings2 }] : LINKS;
+  const open = LINKS.filter(link => !(USE_MOCK && link.connected));
+  const links = user?.role === "admin" ? [...open, { to: "/admin", label: "Admin", short: "Admin", icon: Settings2 }] : open;
 
   async function handleLogout() {
     await logout();
@@ -29,10 +32,10 @@ export function Navbar() {
         <Brand />
         {/* One list: a row in the header on wide screens, a tab bar at the bottom on phones. */}
         <nav aria-label="Primary navigation" className="nav-links">
-          {links.map(({ to, label, icon: Icon }) => (
+          {links.map(({ to, label, short, icon: Icon }) => (
             <NavLink key={to} to={to} className="nav-link">
               <Icon size={20} aria-hidden="true" />
-              <span>{label}</span>
+              <span className="label-long">{label}</span><span className="label-short">{short}</span>
             </NavLink>
           ))}
         </nav>

@@ -62,7 +62,7 @@ Open **My decks → Generate with AI**. Paste source material, choose a difficul
 
 ### Matches
 
-With the backend connected, open **My decks** and choose **Host match** on a published deck. Pick a game and the number of questions, set the match time for a timed game, then open the lobby. Players enter the six-digit code on the home page, or scan the QR code, and pick a nickname without creating an account. Joining closes when the host selects **Start match**. The lobby and scoreboard update by polling. Refreshing the same tab resumes the player's session. Matches keep a snapshot of the deck and store answers and scores in the SQLite database.
+With the backend connected, open **My decks** (or **Discover**) and choose **Host match** on a published deck. Pick a game and the number of questions, set the match time for a timed game, then open the lobby. Players enter the six-digit code on the home page, or scan the QR code, and pick a nickname without creating an account. Joining closes when the host selects **Start match**. The lobby and scoreboard update by polling. Refreshing the same tab resumes the player's session. Matches keep a snapshot of the deck and store answers and scores in the SQLite database.
 
 **Limits:** a lobby holds 300 players (tested in code, not yet with 300 real devices), and the host can remove anyone before the match starts. Failed join attempts are limited to 20 a minute per address. Behind a hosting proxy, such as on Render, set `TRUST_PROXY=1`, or every visitor shares one limit.
 
@@ -93,6 +93,12 @@ Classic and Orbit Relay go through the deck once. The other 27 games run on a ma
 Game rules live in `backend/src/game/modes`, one object per game. The engine in `backend/src/game/engine.ts` handles the clock, question order and scoring.
 
 Only first-time correct answers reach the global leaderboard, because repeated questions are easier.
+
+### Public decks
+
+A published deck can be set to **Public**. Signed-in users find it under **Discover**, where they can preview, favorite, copy, host or report it. The author's first name is shown. A preview shows the correct answers. Admins review reports on the admin page and can hide a deck. Six starter decks are included; check their answers before relying on them in class.
+
+**My decks** also has folders, copy and merge. The editor imports CSV (question, four choices, correct number) or a Quizlet export (term, tab, definition), and each question can carry an audio clip up to 1 MB. Players can have questions read aloud by their browser.
 
 ### Match recap and friend challenges
 

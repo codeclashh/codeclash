@@ -2,6 +2,7 @@ import { ArrowRight, CheckCircle2, Clock, Flame, RotateCcw, SkipForward, XCircle
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { fetchNextQuestion, listQuizzes, submitAnswer, USE_MOCK } from "../api/client";
+import { QuestionText } from "../components/QuestionText";
 import { AnswerTiles, LETTERS, usePageTitle } from "../components/ui";
 import type { Question, QuizSummary } from "../types";
 
@@ -24,8 +25,9 @@ export function PlayPage() {
       onChange={e => setParams(e.target.value ? { deck: e.target.value } : {})}>
       <option value="">Tech trivia (built-in)</option>
       {decks.map(row => <option key={row.id} value={row.id}>{row.title}</option>)}
+      {deck && !decks.some(row => row.id === deck) && <option value={deck}>Public deck</option>}
     </select></label>
-    {deck && <small>Your own decks don’t count on the leaderboard.</small>}
+    {deck && <small>Decks don’t count on the leaderboard.</small>}
   </div>;
   return <SoloGame key={deck} deck={deck} picker={picker} />;
 }
@@ -165,7 +167,7 @@ function SoloGame({ deck, picker }: { deck: string; picker: ReactNode }) {
         <h1 className="page-title">{right === ROUND_LENGTH ? "Perfect round!" : "Round complete"}</h1>
         <p className="big-score">{score.toLocaleString()} <span>points</span></p>
         <RoundTrack history={history} />
-        <p>{right} of {ROUND_LENGTH} correct. {deck ? "Your own decks don’t count on the leaderboard." : "Your points are on the leaderboard."}</p>
+        <p>{right} of {ROUND_LENGTH} correct. {deck ? "Decks don’t count on the leaderboard." : "Your points are on the leaderboard."}</p>
         <div className="quiz-actions">
           <button type="button" className="btn btn-primary" autoFocus onClick={restart}><RotateCcw size={18} aria-hidden="true" />Play another round</button>
           {deck ? <Link className="btn btn-secondary" to="/quizzes">My decks</Link>
@@ -210,7 +212,7 @@ function SoloGame({ deck, picker }: { deck: string; picker: ReactNode }) {
               <span className="timer-ring-value" style={{ color: timerColor }}>{seconds}</span>
             </div>
           </div>
-          <h2 className="question-text">{question.text}</h2>
+          <QuestionText text={question.text} options={question.options} audio={question.audio} />
           <AnswerTiles options={question.options} picked={choice} answerIndex={outcome?.answerIndex}
             disabled={submitting || !!outcome} onPick={index => void choose(index)} />
           {error && <p className="banner banner-error" role="alert">{error}</p>}

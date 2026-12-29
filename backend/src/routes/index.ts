@@ -1,5 +1,7 @@
 import { resultsRouter } from "./results";
 import { roomsRouter } from "./rooms";
+import { libraryRouter } from "./library";
+import { mediaRouter } from "./media";
 import { quizzesRouter } from "./quizzes";
 import { Router } from "express";
 import { answerRouter } from "./answer";
@@ -14,5 +16,7 @@ apiRouter.use(answerRouter);
 apiRouter.use(leaderboardRouter);
 apiRouter.use(cacheStatsRouter);
 apiRouter.use(quizzesRouter);
+apiRouter.use(libraryRouter);
+apiRouter.use(mediaRouter);
 apiRouter.use(roomsRouter);
 apiRouter.use(resultsRouter);

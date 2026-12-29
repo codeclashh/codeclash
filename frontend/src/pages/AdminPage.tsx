@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { createQuestion, deleteQuestion, fetchAddedQuestions, fetchCacheStats } from "../api/client";
+import { api, createQuestion, deleteQuestion, fetchAddedQuestions, fetchCacheStats, USE_MOCK } from "../api/client";
 import { ChoiceFields } from "../components/ChoiceFields";
 import { LETTERS, usePageTitle } from "../components/ui";
 import type { CacheStats, CreatedQuestion, NewQuestionPayload } from "../types";
@@ -82,5 +82,37 @@ export function AdminPage() {
         </li>)}</ul>
       </section>
     </div>
+    {!USE_MOCK && <ReportedDecks />}
   </div></main>;
+}
+
+interface Reported {
+  id: string; title: string; author: string; hidden: boolean; count: number; reasons: string[];
+  questions: { text: string; options: string[]; answerIndex: number }[];
+}
+function ReportedDecks() {
+  const [rows, setRows] = useState<Reported[]>();
+  const [error, setError] = useState("");
+  const load = useCallback(() => api<Reported[]>("/admin/reports").then(setRows).catch(e => setError(message(e))), []);
+  useEffect(() => { void load(); }, [load]);
+  async function act(id: string, action: "hide" | "restore" | "dismiss") {
+    setError("");
+    try { await api("/admin/reports/" + id, { action }); await load(); }
+    catch (e) { setError(message(e)); }
+  }
+  return <section className="quiz-stack">
+    <h2 className="card-title">Reported decks{rows && " (" + rows.length + ")"}</h2>
+    {error && <p className="banner banner-error" role="alert">{error}</p>}
+    {rows?.length === 0 && <p className="muted">Nothing has been reported.</p>}
+    <ul className="recent-list">{rows?.map(deck => <li key={deck.id} className="recent-item">
+      <p><strong>{deck.title}</strong> by {deck.author}{deck.hidden && " · hidden"}</p>
+      <ul>{deck.reasons.map((reason, i) => <li key={i}><small>“{reason}”</small></li>)}</ul>
+      <details><summary>{deck.questions.length} questions</summary>
+        <ol className="answer-list">{deck.questions.map((q, i) => <li key={i}>{q.text}<small>{q.options.join(" · ")} (answer {LETTERS[q.answerIndex]})</small></li>)}</ol></details>
+      <div className="quiz-actions">
+        <button type="button" className="btn btn-danger" onClick={() => void act(deck.id, deck.hidden ? "restore" : "hide")}>{deck.hidden ? "Show again" : "Hide from Discover"}</button>
+        <button type="button" className="btn btn-ghost" onClick={() => void act(deck.id, "dismiss")}>Dismiss reports</button>
+      </div>
+    </li>)}</ul>
+  </section>;
 }

@@ -7,6 +7,7 @@ import { useAuth } from "../auth/AuthContext";
 import { clock, GameStage, Standings } from "../components/GameStage";
 import { OrbitBoard } from "../components/OrbitBoard";
 import { Podium } from "../components/Podium";
+import { QuestionText } from "../components/QuestionText";
 import { AnswerTiles, LETTERS, PlayerShell, plural, usePageTitle } from "../components/ui";
 
 const ROUND_MS = 15_000;
@@ -273,7 +274,7 @@ function Round({ room, remaining, busy, pick }: { room: LiveRoom; remaining: num
       <span className="timer-text mono" role="timer">{reveal ? (seconds ? "Everyone answered" : "Time is up") : seconds ? plural(seconds, "second") + " left" : "Time is up"}</span></div>
     <div className={"time-bar" + (seconds <= 5 ? " is-low" : "")} aria-hidden="true">
       <span style={{ transform: `scaleX(${reveal ? 0 : Math.min(1, remaining / ROUND_MS)})` }} /></div>
-    <h2 className="question-text">{question.text}</h2>
+    <QuestionText text={question.text} options={question.options} audio={question.audio} />
     <AnswerTiles options={question.options} picked={answer?.choice} answerIndex={reveal?.answerIndex} counts={reveal?.counts}
       disabled={busy || !!answer || !seconds} onPick={pick} />
     {!pick && !reveal && <p className="muted">{answered} of {room.players.length} answered</p>}

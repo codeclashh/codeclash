@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { seedStarterDecks } from "./data/starterDecks";
 
 let connection: DatabaseSync | undefined;
 export function database() {
@@ -59,7 +60,7 @@ export function database() {
     id TEXT PRIMARY KEY, category TEXT NOT NULL, text TEXT NOT NULL,
     options TEXT NOT NULL, answerIndex INTEGER NOT NULL
   )`);
-  // Columns added for timed matches.
+  // Timed matches, shared decks and collections.
   const addColumns = (table: string, columns: Record<string, string>) => {
     const have = db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name);
     for (const [name, type] of Object.entries(columns)) {
@@ -70,6 +71,16 @@ export function database() {
   addColumns("room_players", { score: "INTEGER NOT NULL DEFAULT 0", state: "TEXT" });
   // question is set for timed matches, where one question can be answered many times.
   addColumns("room_answers", { question: "INTEGER" });
+  addColumns("quizzes", { visibility: "TEXT NOT NULL DEFAULT 'private'", folder: "TEXT NOT NULL DEFAULT ''",
+    author: "TEXT NOT NULL DEFAULT ''", hidden: "INTEGER NOT NULL DEFAULT 0" });
+  db.exec(`CREATE TABLE IF NOT EXISTS favorites (
+      owner TEXT NOT NULL, quiz_id TEXT NOT NULL, PRIMARY KEY(owner, quiz_id));
+    CREATE TABLE IF NOT EXISTS content_reports (
+      id TEXT PRIMARY KEY, quiz_id TEXT NOT NULL, reporter TEXT NOT NULL, reason TEXT NOT NULL,
+      created_at INTEGER NOT NULL, UNIQUE(quiz_id, reporter));
+    CREATE TABLE IF NOT EXISTS media (
+      id TEXT PRIMARY KEY, owner TEXT NOT NULL, type TEXT NOT NULL, data BLOB NOT NULL, created_at INTEGER NOT NULL)`);
+  seedStarterDecks(db);
   connection = db;
   return db;
 }

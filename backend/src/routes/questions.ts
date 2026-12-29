@@ -50,6 +50,7 @@ questionsRouter.get("/questions/next", requireAuth, async (req: Request, res: Re
       category: question.category,
       text: question.text,
       options: question.options,
+      audio: question.audio,
       deadline,
       serverTime,
     });

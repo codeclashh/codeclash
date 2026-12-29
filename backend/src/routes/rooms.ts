@@ -15,7 +15,7 @@ import { modeById, MODES } from "../game/modes";
 
 export const roomsRouter = Router();
 
-interface RoundQuestion { text: string; options: string[]; answerIndex: number }
+interface RoundQuestion { text: string; options: string[]; answerIndex: number; audio?: string }
 export function readRoom(code: string) {
   const row = database().prepare("SELECT * FROM rooms WHERE code = ? AND mode IN ('live', 'solo')").get(code);
   if (!row) return undefined;
@@ -75,7 +75,7 @@ function view(room: Room, player?: string) {
     deadline: room.deadline, serverTime: now, playerId: player, reveal, nextCode: room.nextCode,
     players,
     answer: answer ? (hidden < 0 ? answer : { choice: answer.choice }) : null,
-    question: q ? { text: q.text, options: q.options } : null,
+    question: q ? { text: q.text, options: q.options, audio: q.audio } : null,
   };
 }
 
