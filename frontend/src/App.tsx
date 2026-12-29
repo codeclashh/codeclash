@@ -6,6 +6,7 @@ import { AdminRoute } from "./components/AdminRoute";
 import { Navbar } from "./components/Navbar";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AdminPage } from "./pages/AdminPage";
+import { CollectionPage } from "./pages/CollectionPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { HomePage } from "./pages/HomePage";
 import { LeaderboardPage } from "./pages/LeaderboardPage";
@@ -51,6 +52,7 @@ const router = createBrowserRouter(createRoutesFromElements(
       <Route path="/reports/:code" element={<ReportPage />} />
       <Route path="/play" element={<PlayPage />} />
       <Route path="/discover" element={<LibraryPage />} />
+      <Route path="/sparks" element={<CollectionPage />} />
       <Route path="/leaderboard" element={<LeaderboardPage />} />
       <Route path="/admin" element={<AdminRoute><AdminPage /></AdminRoute>} />
     </Route>

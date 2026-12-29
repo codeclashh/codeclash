@@ -4,6 +4,7 @@ import { findQuestionById } from "../cache/questionPool";
 import { addScore } from "../cache/leaderboard";
 import { answerDeadlineKey, redis } from "../cache/redis";
 import { requireAuth } from "../middleware";
+import { earn } from "../wallet";
 
 export const QUESTION_WINDOW_MS = 15_000;
 const BASE_POINTS = 100;
@@ -61,7 +62,10 @@ answerRouter.post("/answer", requireAuth, async (req: Request, res: Response) =>
     const points = computeScore(correct, timeTakenMs);
 
     // Players know the answers to their own decks, so those stay off the leaderboard.
-    if (!gaveUp && !ownDeck) await addScore(req.user!.sub, req.user!.name, points);
+    if (!gaveUp && !ownDeck) {
+      await addScore(req.user!.sub, req.user!.name, points);
+      if (correct) earn(req.user!.sub, 1);
+    }
 
     // The deadline key is already gone, so showing the answer cannot earn points.
     res.json({ correct, points, answerIndex: question.answerIndex });

@@ -68,7 +68,7 @@ export function database() {
     }
   };
   addColumns("rooms", { duration: "INTEGER NOT NULL DEFAULT 0", settings: "TEXT NOT NULL DEFAULT '{}'" });
-  addColumns("room_players", { score: "INTEGER NOT NULL DEFAULT 0", state: "TEXT" });
+  addColumns("room_players", { score: "INTEGER NOT NULL DEFAULT 0", state: "TEXT", avatar: "TEXT" });
   // question is set for timed matches, where one question can be answered many times.
   addColumns("room_answers", { question: "INTEGER" });
   addColumns("quizzes", { visibility: "TEXT NOT NULL DEFAULT 'private'", folder: "TEXT NOT NULL DEFAULT ''",
@@ -79,7 +79,12 @@ export function database() {
       id TEXT PRIMARY KEY, quiz_id TEXT NOT NULL, reporter TEXT NOT NULL, reason TEXT NOT NULL,
       created_at INTEGER NOT NULL, UNIQUE(quiz_id, reporter));
     CREATE TABLE IF NOT EXISTS media (
-      id TEXT PRIMARY KEY, owner TEXT NOT NULL, type TEXT NOT NULL, data BLOB NOT NULL, created_at INTEGER NOT NULL)`);
+      id TEXT PRIMARY KEY, owner TEXT NOT NULL, type TEXT NOT NULL, data BLOB NOT NULL, created_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS wallets (
+      account TEXT PRIMARY KEY, tokens INTEGER NOT NULL DEFAULT 0, avatar TEXT, title TEXT, banner TEXT,
+      day TEXT NOT NULL DEFAULT '', earned INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS inventory (
+      account TEXT NOT NULL, item TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(account, item))`);
   seedStarterDecks(db);
   connection = db;
   return db;

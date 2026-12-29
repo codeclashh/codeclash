@@ -8,6 +8,7 @@ import { requireAuth } from "../middleware";
 import { playerOrigin } from "../playerOrigin";
 import { playableQuiz } from "../quizAccess";
 import { shortCache } from "../shortCache";
+import { avatarFor, earn } from "../wallet";
 import { computeScore, QUESTION_WINDOW_MS } from "./answer";
 import { recordMatchScores, streaks } from "./compete";
 import { answerQuestion, chooseMove, finishIfDue, GameError, gameView, seat, startMatch, type GameRoom } from "../game/engine";
@@ -55,13 +56,13 @@ function view(room: Room, player?: string) {
   // While a question is open its points stay secret, or the scoreboard gives the answer away.
   const hidden = q && !reveal ? room.round : -1;
   const scoreboard = () => {
-    const rows = database().prepare(`SELECT p.id, p.nickname, COUNT(a.round) AS answered,
+    const rows = database().prepare(`SELECT p.id, p.nickname, p.avatar, COUNT(a.round) AS answered,
       COALESCE(SUM(CASE WHEN a.round = ? THEN 0 ELSE a.points END), 0) AS score
       FROM room_players p LEFT JOIN room_answers a ON a.player = p.id
       WHERE p.code = ? GROUP BY p.id ORDER BY score DESC, p.rowid`).all(hidden, room.code);
     const lastClosed = room.game !== "classic" ? -1 : hidden < 0 ? Math.min(room.round, room.questions.length - 1) : room.round - 1;
     const streak = streaks(room.code, lastClosed);
-    return rows.map(p => ({ ...p, streak: streak(String(p.id)) }));
+    return rows.map(p => ({ ...p, avatar: p.avatar ? JSON.parse(String(p.avatar)) : null, streak: streak(String(p.id)) }));
   };
   // The host sees every change at once. Players share a scoreboard that is at most half a second old.
   const players = player ? shortCache(`room:${room.code}:${room.round}:${hidden}`, scoreboard) : scoreboard();
@@ -135,8 +136,8 @@ roomsRouter.post("/rooms/solo", requireAuth, (req, res) => {
   db.prepare(`INSERT INTO rooms(code, quiz_id, owner, title, questions, mode, game, round, duration, created_at)
     VALUES (?, ?, ?, ?, ?, 'solo', ?, 0, ?, ?)`).run(code, req.body.quizId, req.user!.sub, quiz.title, quiz.questions,
     game, minutes * 60, Date.now());
-  db.prepare("INSERT INTO room_players(id, code, nickname, token) VALUES (?, ?, ?, ?)")
-    .run(player, code, req.user!.name.slice(0, 32), token);
+  db.prepare("INSERT INTO room_players(id, code, nickname, token, avatar) VALUES (?, ?, ?, ?, ?)")
+    .run(player, code, req.user!.name.slice(0, 32), token, JSON.stringify(avatarFor(req.user!.sub, 0)));
   seat(readRoom(code)!, player, 0, ends);
   res.status(201).json({ code, token });
 });
@@ -157,9 +158,10 @@ roomsRouter.post("/rooms/:code/join", floodLimit, guessLimit, (req, res) => {
   const token = randomUUID();
   const seated = database().prepare("SELECT COUNT(*) AS total FROM room_players WHERE code = ?").get(code)!;
   if (Number(seated.total) >= MAX_PLAYERS) { res.status(409).json({ error: "This lobby is full." }); return; }
-  const result = database().prepare(`INSERT INTO room_players (id, code, nickname, token, account, account_name)
-    SELECT ?, code, ?, ?, ?, ? FROM rooms WHERE code = ? AND round = -1 AND mode = 'live'`)
-    .run(randomUUID(), freeNickname(code, nickname.trim()), token, account?.sub ?? null, account?.name ?? null, code);
+  const avatar = JSON.stringify(avatarFor(account?.sub ?? null, Number(seated.total)));
+  const result = database().prepare(`INSERT INTO room_players (id, code, nickname, token, account, account_name, avatar)
+    SELECT ?, code, ?, ?, ?, ?, ? FROM rooms WHERE code = ? AND round = -1 AND mode = 'live'`)
+    .run(randomUUID(), freeNickname(code, nickname.trim()), token, account?.sub ?? null, account?.name ?? null, avatar, code);
   if (!result.changes) {
     const room = readRoom(code);
     res.status(404).json({ error: room ? "This lobby has closed. Ask the host for a new game code." : "Match not found. Check the six digits on the host’s screen." });
@@ -197,6 +199,11 @@ roomsRouter.post("/rooms/:code/advance", requireAuth, (req, res) => {
   if (!update.changes) { res.status(409).json({ error: "The match has already moved on." }); return; }
   // The guarded update above succeeds once, so a match is recorded once.
   if (room.game === "classic" && round >= room.questions.length) recordMatchScores(room.code, room.owner);
+  // Stars are not leaderboard points, but finishing a mission still earns tokens.
+  if (room.game === "orbit" && round >= room.questions.length) {
+    for (const p of database().prepare("SELECT DISTINCT account FROM room_players WHERE code = ? AND account IS NOT NULL AND account != ?")
+      .all(room.code, room.owner)) earn(String(p.account), 10);
+  }
   res.json(view({ ...room, round, deadline }));
 });
 
@@ -303,8 +310,8 @@ roomsRouter.post("/rooms/:code/rematch/join", (req, res) => {
   if (!nextCode) { res.status(409).json({ error: "The host has not started a rematch." }); return; }
   const db = database();
   const seat = () => db.prepare("SELECT token FROM room_players WHERE code = ? AND previous = ?").get(nextCode, session.player);
-  db.prepare(`INSERT INTO room_players (id, code, nickname, token, account, account_name, previous)
-    SELECT ?, r.code, p.nickname, ?, p.account, p.account_name, p.id FROM room_players p JOIN rooms r ON r.code = ?
+  db.prepare(`INSERT INTO room_players (id, code, nickname, token, account, account_name, previous, avatar)
+    SELECT ?, r.code, p.nickname, ?, p.account, p.account_name, p.id, p.avatar FROM room_players p JOIN rooms r ON r.code = ?
     WHERE p.id = ? AND r.round = -1 ON CONFLICT(code, previous) DO NOTHING`)
     .run(randomUUID(), randomUUID(), nextCode, session.player);
   const found = seat();

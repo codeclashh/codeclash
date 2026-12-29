@@ -29,6 +29,7 @@ export interface LeaderboardEntry {
   you: boolean;
   name: string;
   score: number;
+  avatar?: { look: string; title: string; banner: string } | null;
 }
 
 export interface CacheStats {

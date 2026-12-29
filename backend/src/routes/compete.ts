@@ -1,5 +1,6 @@
 import { addScore } from "../cache/leaderboard";
 import { database } from "../database";
+import { earn } from "../wallet";
 
 // Correct answers in a row, counting back from the last closed classic question.
 export function streaks(code: string, lastClosed: number) {
@@ -25,6 +26,8 @@ export function recordMatchScores(code: string, owner: string) {
     ) GROUP BY account`).all(code, owner);
   for (const row of rows) {
     if (!Number(row.score)) continue;
+    // Ten for finishing, and more for first-time correct answers.
+    earn(String(row.account), 10 + Math.min(40, Math.floor(Number(row.score) / 60)));
     void addScore(String(row.account), String(row.name), Number(row.score))
       .catch(err => console.error("Could not record a match score:", err));
   }

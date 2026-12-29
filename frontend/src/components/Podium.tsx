@@ -1,5 +1,6 @@
 import { Trophy } from "lucide-react";
 import type { LiveRoom } from "../api/client";
+import { Spark } from "./Spark";
 import { plural } from "./ui";
 
 export function Podium({ room }: { room: LiveRoom }) {
@@ -16,6 +17,7 @@ export function Podium({ room }: { room: LiveRoom }) {
     {teams && <p className="banner banner-success">{winner ? "Team " + winner + " wins!" : "The teams tied."} {teams.map(t => t.name + " " + t.score.toLocaleString()).join(" · ")}</p>}
     <ol className="podium">{ranked.slice(0, 3).map(p => <li key={p.id} className={"podium-step place-" + p.rank}>
       {p.rank === 1 && <Trophy size={28} aria-hidden="true" />}
+      <Spark look={p.avatar?.look} size={48} />
       <strong>{p.nickname}{you(p.id)}</strong>
       <span>{plural(p.score, unit)}</span>
       <b>{p.rank}</b>

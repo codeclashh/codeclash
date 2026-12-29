@@ -18,7 +18,7 @@ it("keeps accounts with the same name apart and moves old name-based scores once
   await addScore("lb-a", "Legacy Lee", 100);
   await addScore("lb-b", "Legacy Lee", 50);
   await addScore("lb-b", "Legacy Lee", 2_000_000);
-  const rows = (await readLeaderboard("lb-a")).filter(row => row.name === "Legacy Lee");
+  const rows = (await readLeaderboard("lb-a")).filter(row => row.name === "Legacy Lee").map(({ account: _, ...row }) => row);
   expect(rows).toEqual([
     { rank: 1, name: "Legacy Lee", score: 2_000_050, you: false },
     { rank: 2, name: "Legacy Lee", score: 1_000_100, you: true },

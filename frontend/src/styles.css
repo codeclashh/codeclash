@@ -304,7 +304,11 @@ blockquote { margin: 0.4rem 0 0; padding: 0.8rem 1rem; border-radius: var(--radi
 .save-note.is-error { color: var(--on-error-container); }
 .leave-bar { position: fixed; inset: auto 1rem 1rem; z-index: 40; max-width: 40rem; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem; padding: 1.1rem; border: 2px solid var(--primary); border-radius: var(--radius-lg); background: var(--surface-low); box-shadow: 0 16px 40px rgb(0 0 0 / 0.6); animation: enter var(--ease-enter); }
 
-/* Question extras */
+/* Characters and question extras */
+.spark { flex-shrink: 0; display: block; }
+.player-name-tag { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; text-align: left; }
+.player-name-tag > span { overflow-wrap: anywhere; }
+.player-title { display: block; font-weight: 500; color: inherit; opacity: 0.75; line-height: 1.2; }
 .question-block { display: grid; gap: 0.6rem; }
 .question-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .question-tools audio { max-width: 100%; height: 2.5rem; }
@@ -380,6 +384,41 @@ button.board-cell.is-open:hover:not(:disabled) { background: var(--accent-contai
 .race-bar span { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width 450ms cubic-bezier(0.16, 1, 0.3, 1); }
 .host-clock { display: grid; justify-items: center; gap: 0.75rem; text-align: center; }
 .host-clock strong { font-size: clamp(3.5rem, 14vw, 8rem); line-height: 1; }
+
+/* Sparks */
+.profile { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
+.profile > div:not(.profile-picks) { margin-right: auto; }
+.profile small { display: block; }
+.profile-picks { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.profile-picks .select { min-width: 10rem; }
+.tokens { font-size: 1.2rem; font-weight: 700; color: var(--rank-gold); }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.75rem; }
+.shop-item { display: grid; justify-items: center; align-content: start; gap: 0.4rem; padding: 1rem 0.6rem; border: 1px solid var(--outline); border-radius: var(--radius-md); text-align: center; overflow-wrap: anywhere; }
+.shop-item .btn { padding-inline: 0.7rem; font-size: 0.85rem; min-height: 2.5rem; }
+.pack-preview { display: flex; gap: 0.25rem; }
+.rarity-rare { border-color: var(--tile-a); }
+.rarity-epic { border-color: var(--tile-b); }
+.rarity-legendary { border-color: var(--rank-gold); }
+.drawn { display: flex; align-items: center; gap: 1rem; padding: 1rem; border: 2px solid var(--outline); border-radius: var(--radius-lg); animation: rise 600ms cubic-bezier(0.16, 1, 0.3, 1); }
+.drawn.rarity-rare { border-color: var(--tile-a); }
+.drawn.rarity-epic { border-color: var(--tile-b); }
+.drawn.rarity-legendary { border-color: var(--rank-gold); }
+.swatch { width: 3.5rem; height: 3.5rem; display: grid; place-items: center; border-radius: var(--radius-md); border: 1px solid var(--outline); }
+.title-swatch { background: var(--surface-high); font: 800 1.4rem/1 var(--font-display); }
+.maker { display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem; }
+.maker .setup-fields { flex: 1; }
+.maker .field { min-width: 8rem; }
+/* Banners are deep tints, so text stays readable on every one. */
+.banner-art-ember { background: linear-gradient(135deg, #5a2008, var(--surface-low)); }
+.banner-art-lagoon { background: linear-gradient(135deg, #06423c, var(--surface-low)); }
+.banner-art-meadow { background: linear-gradient(135deg, #1f4310, var(--surface-low)); }
+.banner-art-twilight { background: linear-gradient(135deg, #3b1d63, var(--surface-low)); }
+.banner-art-sunrise { background: linear-gradient(135deg, #6b3a05, #4a1230); }
+.banner-art-glacier { background: linear-gradient(135deg, #12406a, var(--surface-low)); }
+.banner-art-berry { background: linear-gradient(135deg, #5b0f3c, var(--surface-low)); }
+.banner-art-midnight { background: linear-gradient(135deg, #141a4a, #0b0d1c); }
+.banner-art-coral { background: linear-gradient(135deg, #6a1f26, var(--surface-low)); }
+.banner-art-moss { background: linear-gradient(135deg, #3a3d0c, var(--surface-low)); }
 
 .table-scroll { overflow-x: auto; }
 .label-short { display: none; }

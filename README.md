@@ -100,6 +100,10 @@ A published deck can be set to **Public**. Signed-in users find it under **Disco
 
 **My decks** also has folders, copy and merge. The editor imports CSV (question, four choices, correct number) or a Quizlet export (term, tab, definition), and each question can carry an audio clip up to 1 MB. Players can have questions read aloud by their browser.
 
+### Sparks
+
+Signed-in players earn tokens by finishing live matches and by answering built-in solo questions, up to 300 a day. Tokens open character packs, buy titles and banners from a shop that changes weekly, or build a custom character. There are no real-money purchases.
+
 ### Match recap and homework
 
 After a match, select **View match recap**, or open **My decks → Match history**. The host sees each player's choices, how often each option was picked, and how many answers were missing.

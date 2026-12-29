@@ -3,6 +3,7 @@ import { Snowflake, Timer } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { LiveRoom, MoveOption } from "../api/client";
 import { QuestionText } from "./QuestionText";
+import { PlayerName } from "./Spark";
 import { AnswerTiles, LETTERS, plural } from "./ui";
 
 const QUESTION_MS = 15_000;
@@ -22,7 +23,7 @@ export function Standings({ room }: { room: LiveRoom }) {
       <div key={team.name}><span>Team {team.name}</span><b className="mono">{team.score.toLocaleString()}</b></div>)}</div>}
     <ol className="race-list">{room.players.map((p, i) => <li key={p.id} className={p.id === room.playerId ? "is-you" : undefined}>
       <span className="race-rank mono">{p.id === room.playerId && arcade.rank ? arcade.rank : i + 1}</span>
-      <span className="score-name">{p.nickname}{p.id === room.playerId && " (you)"}</span>
+      <PlayerName name={p.id === room.playerId ? p.nickname + " (you)" : p.nickname} avatar={p.avatar} />
       <b className="mono">{p.score.toLocaleString()}</b>
       <span className="race-bar" aria-hidden="true"><span style={{ width: p.score / best * 100 + "%" }} /></span>
     </li>)}</ol>

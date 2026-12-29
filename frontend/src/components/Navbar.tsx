@@ -1,4 +1,4 @@
-import { Compass, Layers, LogIn, LogOut, Settings2, Trophy, Zap } from "lucide-react";
+import { Compass, Layers, LogIn, LogOut, Settings2, Smile, Trophy, Zap } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { USE_MOCK } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -10,6 +10,7 @@ const LINKS = [
   { to: "/quizzes", label: "My decks", short: "Decks", icon: Layers },
   { to: "/discover", label: "Discover", short: "Discover", icon: Compass, connected: true },
   { to: "/play", label: "Play solo", short: "Solo", icon: Zap },
+  { to: "/sparks", label: "Sparks", short: "Sparks", icon: Smile, connected: true },
   { to: "/leaderboard", label: "Leaderboard", short: "Ranks", icon: Trophy },
 ];
 

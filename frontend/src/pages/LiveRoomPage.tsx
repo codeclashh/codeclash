@@ -8,6 +8,7 @@ import { clock, GameStage, Standings } from "../components/GameStage";
 import { OrbitBoard } from "../components/OrbitBoard";
 import { Podium } from "../components/Podium";
 import { QuestionText } from "../components/QuestionText";
+import { PlayerName } from "../components/Spark";
 import { AnswerTiles, LETTERS, PlayerShell, plural, usePageTitle } from "../components/ui";
 
 const ROUND_MS = 15_000;
@@ -256,7 +257,7 @@ function PlayerList({ room, kick }: { room: LiveRoom; kick?: (id: string) => voi
     <h2 className="card-title with-icon"><Users size={22} aria-hidden="true" />{plural(room.players.length, "player")} in the lobby</h2>
     {!room.players.length && <p className="muted">Names appear here as people join.</p>}
     <ul className="player-chips">{room.players.map(p => <li key={p.id} className={p.id === room.playerId ? "is-you" : undefined}>
-      {p.nickname}{p.id === room.playerId && " (you)"}
+      <PlayerName name={p.id === room.playerId ? p.nickname + " (you)" : p.nickname} avatar={p.avatar} />
       {kick && <button type="button" aria-label={"Remove " + p.nickname} title={"Remove " + p.nickname} onClick={() => kick(p.id)}><X size={16} aria-hidden="true" /></button>}
     </li>)}</ul>
   </section>;
@@ -301,7 +302,7 @@ const Streak = ({ count }: { count: number }) =>
 function Scoreboard({ room }: { room: LiveRoom }) {
   return <section className="card quiz-stack"><h2 className="card-title">Scoreboard</h2>
     <ol className="score-list">{room.players.map(p => <li key={p.id} className={p.id === room.playerId ? "is-you" : undefined}>
-      <span className="score-name">{p.nickname}{p.id === room.playerId && " (you)"}</span>
+      <span className="score-name"><PlayerName name={p.id === room.playerId ? p.nickname + " (you)" : p.nickname} avatar={p.avatar} /></span>
       {p.streak > 1 && <Streak count={p.streak} />}
       <b className="mono">{p.score.toLocaleString()}</b>
     </li>)}</ol>

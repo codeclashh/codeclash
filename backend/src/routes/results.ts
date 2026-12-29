@@ -5,6 +5,7 @@ import { floodLimit, MAX_PLAYERS } from "../middleware/joinLimits";
 import { requireAuth } from "../middleware";
 import { playerOrigin } from "../playerOrigin";
 import { playableQuiz } from "../quizAccess";
+import { avatarFor } from "../wallet";
 import { finishIfDue, seat } from "../game/engine";
 import { modeById } from "../game/modes";
 import { readRoom } from "./rooms";
@@ -127,8 +128,8 @@ resultsRouter.post("/rooms/practice/:code/start", floodLimit, (req, res) => {
   if (Number(seated.total) >= MAX_PLAYERS) { res.status(409).json({ error: "This assignment is full." }); return; }
   const token = randomUUID();
   const id = randomUUID();
-  database().prepare("INSERT INTO room_players(id, code, nickname, token) VALUES (?, ?, ?, ?)")
-    .run(id, task.code, name.trim(), token);
+  database().prepare("INSERT INTO room_players(id, code, nickname, token, avatar) VALUES (?, ?, ?, ?, ?)")
+    .run(id, task.code, name.trim(), token, JSON.stringify(avatarFor(null, Number(seated.total))));
   if (task.game) {
     const ends = Date.now() + task.duration * 1000;
     seat(readRoom(task.code)!, id, 0, task.due ? Math.min(ends, task.due) : ends);

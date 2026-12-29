@@ -234,11 +234,12 @@ export function chooseMove(room: GameRoom, playerId: string, round: unknown, opt
   });
 }
 
-interface Standing { id: string; nickname: string; score: number; answered: number; streak: number; team: number | null }
+interface Standing { id: string; nickname: string; score: number; answered: number; streak: number; team: number | null; avatar: object | null }
 function standings(code: string): Standing[] {
-  return database().prepare(`SELECT id, nickname, score, COALESCE(json_extract(state, '$.n'), 0) AS answered,
+  const rows = database().prepare(`SELECT id, nickname, score, avatar, COALESCE(json_extract(state, '$.n'), 0) AS answered,
     COALESCE(json_extract(state, '$.streak'), 0) AS streak, json_extract(state, '$.data.team') AS team
-    FROM room_players WHERE code = ? ORDER BY score DESC, rowid`).all(code) as unknown as Standing[];
+    FROM room_players WHERE code = ? ORDER BY score DESC, rowid`).all(code);
+  return rows.map(r => ({ ...r, avatar: r.avatar ? JSON.parse(String(r.avatar)) : null })) as unknown as Standing[];
 }
 
 // The match as the host (no player) or one player sees it.

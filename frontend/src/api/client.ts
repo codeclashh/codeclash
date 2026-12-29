@@ -354,6 +354,7 @@ export async function generateQuestions(notes: string, level: string, count: num
   return result.questions;
 }
 
+export interface Avatar { look: string; title: string; banner: string }
 export interface AskedQuestion { text: string; options: string[]; audio?: string }
 export interface MoveOption { id: string; label: string; hint?: string; target?: boolean; disabled?: boolean; cell?: number }
 export interface GameTurn {
@@ -388,7 +389,7 @@ export interface LiveRoom {
   total: number;
   deadline: number;
   serverTime: number;
-  players: { id: string; nickname: string; answered: number; score: number; streak: number }[];
+  players: { id: string; nickname: string; answered: number; score: number; streak: number; avatar: Avatar | null }[];
   playerCount: number;
   nextCode: string | null;
   playerId?: string;
