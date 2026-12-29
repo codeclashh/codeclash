@@ -42,6 +42,7 @@ it("keeps independent practice attempts and reports scoped to their quiz snapsho
   expect(result.title).toBe("Lesson");
   expect(result.questions[0]).toMatchObject({ counts: [1, 0, 1, 0], unanswered: 0 });
   expect(result.questions[1]).toMatchObject({ counts: [1, 0, 0, 0], unanswered: 1 });
-  expect(result.players.map((p: { choices: unknown }) => p.choices)).toEqual([[2, 0], [0, null]]);
+  expect(result.players.map((p: { answers: { choice: number | null }[] }) => p.answers.map(a => a.choice))).toEqual([[2, 0], [0, null]]);
+  expect(result.accuracy).toBe(50);
   await api.get("/api/rooms/reports").set("Authorization", other).expect(200, []);
 });

@@ -8,6 +8,8 @@ export function database() {
   const path = process.env.QUIZ_DB_PATH || "storage/quizzes.sqlite";
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
+  // Readers no longer wait for writers, and a busy match writes far fewer times to disk.
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL");
   db.exec(`CREATE TABLE IF NOT EXISTS quizzes (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL,
     questions TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1
@@ -57,6 +59,17 @@ export function database() {
     id TEXT PRIMARY KEY, category TEXT NOT NULL, text TEXT NOT NULL,
     options TEXT NOT NULL, answerIndex INTEGER NOT NULL
   )`);
+  // Columns added for timed matches.
+  const addColumns = (table: string, columns: Record<string, string>) => {
+    const have = db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name);
+    for (const [name, type] of Object.entries(columns)) {
+      if (!have.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+    }
+  };
+  addColumns("rooms", { duration: "INTEGER NOT NULL DEFAULT 0", settings: "TEXT NOT NULL DEFAULT '{}'" });
+  addColumns("room_players", { score: "INTEGER NOT NULL DEFAULT 0", state: "TEXT" });
+  // question is set for timed matches, where one question can be answered many times.
+  addColumns("room_answers", { question: "INTEGER" });
   connection = db;
   return db;
 }

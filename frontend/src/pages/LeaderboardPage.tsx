@@ -30,7 +30,7 @@ export function LeaderboardPage() {
     <header className="quiz-bar">
       <div>
         <h1 className="page-title">Top players</h1>
-        <p className="page-subtitle">Points from solo play and Classic matches.
+        <p className="page-subtitle">Points from solo play, Classic matches and first tries in timed games.
           {updatedAt && " Updated at " + updatedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "."}</p>
       </div>
       <button type="button" className="btn btn-secondary" disabled={loading} onClick={() => void load()}>

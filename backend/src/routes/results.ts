@@ -4,42 +4,72 @@ import { database } from "../database";
 import { floodLimit } from "../middleware/joinLimits";
 import { requireAuth } from "../middleware";
 import { playerOrigin } from "../playerOrigin";
+import { finishIfDue } from "../game/engine";
+import { modeById } from "../game/modes";
+import { readRoom } from "./rooms";
 
 export const resultsRouter = Router();
 interface Question { text: string; options: string[]; answerIndex: number }
 
 resultsRouter.get("/rooms/reports", requireAuth, (req, res) => {
-  res.json(database().prepare(`SELECT code, title, mode, game, created_at AS createdAt,
+  const db = database();
+  // A timed match nobody is watching any more still needs to be closed.
+  for (const row of db.prepare("SELECT code FROM rooms WHERE owner = ? AND mode = 'live' AND round = 0 AND duration > 0 AND deadline <= ?")
+    .all(req.user!.sub, Date.now())) finishIfDue(readRoom(String(row.code))!);
+  res.json(db.prepare(`SELECT code, title, mode, game, created_at AS createdAt,
     (SELECT COUNT(*) FROM room_players p WHERE p.code = rooms.code) AS players FROM rooms WHERE owner = ?
-    AND (mode = 'practice' OR round >= json_array_length(questions)) ORDER BY rowid DESC`).all(req.user!.sub));
+    AND (mode = 'practice' OR (mode = 'live' AND round >= json_array_length(questions)))
+    ORDER BY rowid DESC`).all(req.user!.sub));
 });
 
 resultsRouter.get("/rooms/:code/report", requireAuth, (req, res) => {
   const code = String(req.params.code);
   const db = database();
-  const room = db.prepare("SELECT * FROM rooms WHERE code = ? AND owner = ?").get(code, req.user!.sub);
+  const room = db.prepare("SELECT * FROM rooms WHERE code = ? AND owner = ? AND mode != 'solo'").get(code, req.user!.sub);
   if (!room) { res.status(404).json({ error: "Match recap not found." }); return; }
   const questions: Question[] = JSON.parse(String(room.questions));
   if (room.mode === "live" && Number(room.round) < questions.length) {
     res.status(409).json({ error: "Finish the match to view its recap." }); return;
   }
-  const players = db.prepare("SELECT id, nickname FROM room_players WHERE code = ? ORDER BY rowid").all(code);
-  const answers = db.prepare(`SELECT a.player, a.round, a.choice FROM room_answers a
-    JOIN room_players p ON p.id = a.player WHERE p.code = ?`).all(code);
+  const players = db.prepare("SELECT id, nickname, score, state FROM room_players WHERE code = ? ORDER BY rowid").all(code);
+  // Timed matches record which question each attempt was for; the rest use the round number. -1 is a timeout.
+  const answers = db.prepare(`SELECT a.player, COALESCE(a.question, a.round) AS question, a.choice, a.points
+    FROM room_answers a JOIN room_players p ON p.id = a.player WHERE p.code = ? ORDER BY a.round`).all(code);
+  const timed = !!modeById(String(room.game));
   const counts = questions.map(q => q.options.map(() => 0));
-  const byPlayer = new Map(players.map(p => [p.id, Array<number | null>(questions.length).fill(null)]));
+  const attempts = questions.map(() => 0);
+  const byPlayer = new Map(players.map(p => [p.id, [] as { question: number; choice: number | null }[]]));
+  let right = 0;
   for (const a of answers) {
-    counts[Number(a.round)][Number(a.choice)]++;
-    byPlayer.get(a.player)![Number(a.round)] = Number(a.choice);
+    const i = Number(a.question);
+    const choice = Number(a.choice);
+    attempts[i]++;
+    if (choice >= 0) counts[i][choice]++;
+    if (choice === questions[i].answerIndex) right++;
+    byPlayer.get(a.player)!.push({ question: i, choice: choice >= 0 ? choice : null });
   }
+  const chances = timed ? answers.length : players.length * questions.length;
+  const owned = db.prepare("SELECT 1 FROM quizzes WHERE id = ? AND owner = ?").get(room.quiz_id, req.user!.sub);
   res.json({
-    title: room.title, mode: room.mode, quizId: room.quiz_id, createdAt: room.created_at,
-    studentOrigin: playerOrigin(),
-    questions: questions.map((q, i) => ({
-      text: q.text, options: q.options, answerIndex: q.answerIndex, counts: counts[i],
-      unanswered: players.length - counts[i].reduce((sum, n) => sum + n, 0),
-    })),
-    players: players.map(p => ({ ...p, choices: byPlayer.get(p.id) })),
+    title: room.title, mode: room.mode, game: room.game, timed, quizId: owned ? room.quiz_id : null,
+    createdAt: room.created_at, studentOrigin: playerOrigin(),
+    accuracy: chances ? Math.round(right / chances * 100) : null,
+    questions: questions.map((q, i) => {
+      const picked = counts[i].reduce((sum, n) => sum + n, 0);
+      return { text: q.text, options: q.options, answerIndex: q.answerIndex, counts: counts[i],
+        attempts: timed ? attempts[i] : players.length, unanswered: (timed ? attempts[i] : players.length) - picked };
+    }),
+    players: players.map(p => {
+      const mine = byPlayer.get(p.id)!;
+      const correct = mine.filter(a => a.choice === questions[a.question].answerIndex).length;
+      const score = timed || p.state ? Number(p.score)
+        : answers.filter(a => a.player === p.id).reduce((sum, a) => sum + Number(a.points), 0);
+      return { id: p.id, nickname: p.nickname, score, correct,
+        answered: mine.filter(a => a.choice !== null).length,
+        attempts: timed ? mine.length : questions.length,
+        // Every question has a row for classic and practice, answered or not.
+        answers: timed ? mine : questions.map((_, i) => mine.find(a => a.question === i) || { question: i, choice: null }) };
+    }),
   });
 });
 

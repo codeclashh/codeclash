@@ -1,37 +1,29 @@
-import { ArrowDown, ArrowLeft, ArrowUp, Layers, Play, Plus, Rocket, Sparkles, Trash2, Users } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Layers, Play, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { deleteQuiz, generateQuestions, roomRequest, listQuizzes, loadQuiz, saveQuiz } from "../api/client";
+import { deleteQuiz, generateQuestions, roomRequest, listQuizzes, loadQuiz, saveQuiz, USE_MOCK } from "../api/client";
 import { ChoiceFields } from "../components/ChoiceFields";
+import { DeckSetup } from "../components/DeckSetup";
 import { AnswerTiles, plural, usePageTitle } from "../components/ui";
 import type { NewQuestionPayload, QuizDraft, QuizSummary } from "../types";
 
 const blankQuestion = (): NewQuestionPayload => ({ text: "", options: ["", "", "", ""], answerIndex: 0 });
 const message = (error: unknown) => error instanceof Error ? error.message : "Something went wrong.";
 
-const GAMES = [
-  { id: "orbit", name: "Orbit Relay", icon: Rocket, about: "Everyone plays at their own pace. Bank two stars per correct answer, or risk them for four." },
-  { id: "classic", name: "Classic", icon: Users, about: "Everyone answers together against a 15-second clock. Fast answers score more." },
-];
-
 export function QuizLibrary() {
   usePageTitle("My decks");
   const navigate = useNavigate();
   const [hosting, setHosting] = useState(false);
-  const [setup, setSetup] = useState<QuizSummary>();
-  const [game, setGame] = useState("orbit");
-  const [length, setLength] = useState(1);
-  async function launch(quizId: string, practice = false) {
+  const [rows, setRows] = useState<QuizSummary[]>();
+  const [setup, setSetup] = useState<string>();
+  const [doomed, setDoomed] = useState<string>();
+  async function challenge(quizId: string) {
     setHosting(true);
     setError("");
-    try {
-      const { code } = await roomRequest<{ code: string }>(practice ? "/practice" : "", practice ? { quizId } : { quizId, game, length });
-      navigate((practice ? "/reports/" : "/host/") + code);
-    } catch (e) { setError(message(e)); }
+    try { navigate("/reports/" + (await roomRequest<{ code: string }>("/practice", { quizId })).code); }
+    catch (e) { setError(message(e)); }
     finally { setHosting(false); }
   }
-  const [rows, setRows] = useState<QuizSummary[]>();
-  const [doomed, setDoomed] = useState<string>();
   async function remove(id: string) {
     setHosting(true);
     setError("");
@@ -65,10 +57,10 @@ export function QuizLibrary() {
       </div>
       <div className="quiz-actions">
         {row.status === "published" && <>
-          <button type="button" className="btn btn-primary" disabled={hosting} aria-expanded={setup?.id === row.id}
-            onClick={() => { setDoomed(undefined); setSetup(row); setLength(row.questionCount); }}>Host match</button>
+          {!USE_MOCK && <button type="button" className="btn btn-primary" aria-expanded={setup === row.id}
+            onClick={() => { setDoomed(undefined); setSetup(row.id); }}>Host match</button>}
           <Link className="btn btn-secondary" to={"/play?deck=" + row.id}><Play size={16} aria-hidden="true" />Play solo</Link>
-          <button type="button" className="btn btn-secondary" disabled={hosting} onClick={() => void launch(row.id, true)}>Challenge a friend</button></>}
+          <button type="button" className="btn btn-secondary" disabled={hosting} onClick={() => void challenge(row.id)}>Challenge a friend</button></>}
         <Link className={"btn " + (row.status === "published" ? "btn-ghost" : "btn-secondary")} to={"/quizzes/" + row.id}>Edit</Link>
         <button type="button" className="btn btn-ghost" disabled={hosting} aria-label={"Delete " + row.title}
           onClick={() => { setSetup(undefined); setDoomed(row.id); }}><Trash2 size={16} aria-hidden="true" />Delete</button>
@@ -78,17 +70,7 @@ export function QuizLibrary() {
         <div className="quiz-actions"><button type="button" className="btn btn-danger" disabled={hosting} onClick={() => void remove(row.id)}>Delete deck</button>
           <button type="button" className="btn btn-ghost" onClick={() => setDoomed(undefined)}>Keep it</button></div>
       </section>}
-      {setup?.id === row.id && <form className="deck-panel" onSubmit={e => { e.preventDefault(); void launch(row.id); }}>
-        <fieldset className="mode-picker"><legend>Choose your game</legend>
-          {GAMES.map(({ id, name, icon: Icon, about }) => <label key={id} className="mode-option">
-            <input type="radio" name="game" value={id} checked={game === id} onChange={() => setGame(id)} />
-            <strong className="with-icon"><Icon size={20} aria-hidden="true" />{name}</strong><small>{about}</small></label>)}
-        </fieldset>
-        <label className="field short-field">Questions to play<input className="input" type="number" required min={1} max={row.questionCount} value={length || ""}
-          onChange={e => setLength(Number(e.target.value))} /></label>
-        <div className="quiz-actions"><button className="btn btn-primary" disabled={hosting}>Open lobby</button>
-          <button type="button" className="btn btn-ghost" onClick={() => setSetup(undefined)}>Cancel</button></div>
-      </form>}
+      {setup === row.id && <DeckSetup deck={row} close={() => setSetup(undefined)} />}
     </article>)}
   </div></main>;
 }

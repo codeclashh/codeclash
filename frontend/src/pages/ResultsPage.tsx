@@ -1,17 +1,18 @@
-import { ArrowLeft, Check, ChevronRight, History, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Download, History, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { roomRequest } from "../api/client";
 import { AnswerTiles, CopyField, LETTERS, PlayerShell, plural, usePageTitle } from "../components/ui";
 
 interface Session {
-  code: string; title: string; mode: "practice" | "live"; game: "classic" | "orbit"; players: number; createdAt: number | null;
+  code: string; title: string; mode: "practice" | "live"; game: string; players: number; createdAt: number | null;
 }
 interface Report {
   title: string; mode: "practice" | "live"; createdAt: number | null; studentOrigin?: string;
-  quizId: string | null;
-  questions: { text: string; options: string[]; counts: number[]; answerIndex: number; unanswered: number }[];
-  players: { id: string; nickname: string; choices: (number | null)[] }[];
+  quizId: string | null; timed: boolean; accuracy: number | null;
+  questions: { text: string; options: string[]; counts: number[]; answerIndex: number; unanswered: number; attempts: number }[];
+  players: { id: string; nickname: string; score: number; correct: number; attempts: number;
+    answers: { question: number; choice: number | null }[] }[];
 }
 
 function useRoomData<T>(path: string, token?: string) {
@@ -28,6 +29,31 @@ function useRoomData<T>(path: string, token?: string) {
 }
 
 const day = (time: number | null) => time ? new Date(time).toLocaleDateString([], { dateStyle: "medium" }) : "";
+const KINDS = { live: "Live match", practice: "Friend challenge" };
+const percent = (part: number, whole: number) => whole ? Math.round(part / whole * 100) : 0;
+
+// A spreadsheet would run a cell that starts like a formula, so those are quoted as text.
+const cell = (value: string | number) => {
+  const text = String(value);
+  return '"' + (/^[=+\-@\t\r]/.test(text) ? "'" : "") + text.replaceAll('"', '""') + '"';
+};
+function download(report: Report) {
+  const rows: (string | number)[][] = [["Player", "Score", "Correct", "Attempts", "Accuracy %", "Question number", "Question", "Answer", "Right?"]];
+  for (const p of report.players) {
+    for (const a of p.answers) {
+      const q = report.questions[a.question];
+      rows.push([p.nickname, p.score, p.correct, p.attempts, percent(p.correct, p.attempts), a.question + 1, q.text,
+        a.choice === null ? "" : q.options[a.choice], a.choice === q.answerIndex ? "yes" : "no"]);
+    }
+    if (!p.answers.length) rows.push([p.nickname, p.score, 0, 0, 0, "", "", "", ""]);
+  }
+  const url = URL.createObjectURL(new Blob(["\uFEFF" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = report.title.replace(/[^\p{L}\p{N} _-]+/gu, "").trim().slice(0, 60) + " results.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 export function ReportsPage() {
   usePageTitle("Match history");
@@ -41,7 +67,7 @@ export function ReportsPage() {
       <Link className="btn btn-primary" to="/quizzes">My decks</Link></section>}
     {!!data?.length && <ul className="history-list">{data.map(s => <li key={s.code}><Link to={"/reports/" + s.code}>
       <strong>{s.title}</strong>
-      <small>{[s.mode === "practice" ? "Friend challenge" : s.game === "orbit" ? "Orbit Relay" : "Classic match",
+      <small>{[KINDS[s.mode],
         plural(s.players, "player"), day(s.createdAt)].filter(Boolean).join(" · ")}</small>
       <ChevronRight size={20} aria-hidden="true" /></Link></li>)}</ul>}
   </div></main>;
@@ -61,27 +87,40 @@ export function ReportPage() {
     {data && <>
       <header className="quiz-bar">
         <div><h1 className="page-title">{data.title}</h1>
-          <p className="page-subtitle">{[data.mode === "live" ? "Live match" : "Friend challenge", plural(data.players.length, "player"), day(data.createdAt)].filter(Boolean).join(" · ")}</p></div>
-        {data.quizId && <Link className="btn btn-secondary" to={"/quizzes/" + data.quizId}>Edit source deck</Link>}
+          <p className="page-subtitle">{[KINDS[data.mode], plural(data.players.length, "player"), day(data.createdAt)].filter(Boolean).join(" · ")}</p></div>
+        <div className="quiz-actions">
+          {data.players.length > 0 && <button type="button" className="btn btn-secondary" onClick={() => download(data)}>
+            <Download size={16} aria-hidden="true" />Download spreadsheet</button>}
+          {data.quizId && <Link className="btn btn-secondary" to={"/quizzes/" + data.quizId}>Edit source deck</Link>}
+        </div>
       </header>
-      {data.mode === "practice" && <section className="card"><CopyField label="Challenge link" value={practiceUrl} /></section>}
-      {!data.players.length ? <p className="muted">No attempts yet. Results appear here as friends finish.</p> : <>
+      {data.mode !== "live" && <section className="card"><CopyField label="Challenge link" value={practiceUrl} /></section>}
+      {!data.players.length ? <p className="muted">No attempts yet. Results appear here as people play.</p> : <>
+        <section className="card quiz-stack"><h2 className="card-title">Class accuracy: {data.accuracy ?? 0}%</h2>
+          <div className="table-scroll"><table className="lb-table">
+            <thead><tr><th scope="col">Player</th><th scope="col">Correct</th><th scope="col">Accuracy</th><th scope="col" className="score-cell">Score</th></tr></thead>
+            <tbody>{[...data.players].sort((a, b) => b.score - a.score || b.correct - a.correct).map(p => <tr key={p.id}>
+              <td>{p.nickname}</td><td>{p.correct} of {p.attempts}</td><td>{percent(p.correct, p.attempts)}%</td>
+              <td className="score-cell mono">{p.score.toLocaleString()}</td></tr>)}</tbody>
+          </table></div>
+        </section>
         {data.questions.map((q, i) => <section key={i} className="card quiz-stack">
           <div><h2 className="card-title">{i + 1}. {q.text}</h2>
-            <p className="page-subtitle">{q.counts[q.answerIndex]} of {data.players.length} correct{q.unanswered > 0 && " · " + q.unanswered + " unanswered"}</p></div>
+            <p className="page-subtitle">{q.counts[q.answerIndex]} of {q.attempts} {data.timed ? "attempts" : "players"} correct{q.unanswered > 0 && " · " + q.unanswered + " unanswered"}</p></div>
           <ul className="pick-bars">{q.options.map((option, j) => <li key={j} className={j === q.answerIndex ? "is-answer" : undefined}>
             <span className="pick-label"><b>{LETTERS[j]}</b>{option}{j === q.answerIndex && <Check size={18} aria-label="Correct answer" />}</span>
             <span className="mono">{plural(q.counts[j], "pick")}</span>
-            <span className="pick-bar" aria-hidden="true"><span style={{ width: q.counts[j] / data.players.length * 100 + "%" }} /></span>
+            <span className="pick-bar" aria-hidden="true"><span style={{ width: percent(q.counts[j], q.attempts) + "%" }} /></span>
           </li>)}</ul>
         </section>)}
         <section className="card quiz-stack"><h2 className="card-title">Player answers</h2>
-          {data.players.map(p => <details key={p.id}><summary>{p.nickname} · {p.choices.filter((c, i) => c === data.questions[i].answerIndex).length} of {data.questions.length} correct</summary>
-            <ol className="answer-list">{p.choices.map((c, i) => {
-              const right = c === data.questions[i].answerIndex;
-              return <li key={i} className={right ? "is-right" : "is-wrong"}>{data.questions[i].text}
-                <span className="with-icon">{right ? <Check size={16} aria-label="Correct" /> : <X size={16} aria-label={c === null ? "" : "Wrong"} />}
-                  {c === null ? "Unanswered" : data.questions[i].options[c]}</span></li>;
+          {data.players.map(p => <details key={p.id}><summary>{p.nickname} · {p.correct} of {p.attempts} correct</summary>
+            <ol className="answer-list">{p.answers.map((a, i) => {
+              const q = data.questions[a.question];
+              const right = a.choice === q.answerIndex;
+              return <li key={i} className={right ? "is-right" : "is-wrong"}>{q.text}
+                <span className="with-icon">{right ? <Check size={16} aria-label="Correct" /> : <X size={16} aria-label={a.choice === null ? "" : "Wrong"} />}
+                  {a.choice === null ? "Unanswered" : q.options[a.choice]}</span></li>;
             })}</ol>
           </details>)}
         </section></>}

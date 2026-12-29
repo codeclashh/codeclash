@@ -354,11 +354,34 @@ export async function generateQuestions(notes: string, level: string, count: num
   return result.questions;
 }
 
+export interface AskedQuestion { text: string; options: string[] }
+export interface MoveOption { id: string; label: string; hint?: string; target?: boolean; disabled?: boolean; cell?: number }
+export interface GameTurn {
+  n: number;
+  opensIn: number;
+  closesIn: number | null;
+  question: AskedQuestion | null;
+  answer: { choice: number; points?: number } | null;
+  reveal: { text: string; options: string[]; picked: number | null; answerIndex: number; correct: boolean; points: number } | null;
+  pick: { prompt: string; options: MoveOption[]; cols?: number } | null;
+  rivals: { id: string; nickname: string; score: number }[];
+  stats: { label: string; value: string | number }[];
+  board: { cols: number; cells: { face: string; label: string; tone?: "good" | "bad" | "gold" | "dim" }[] } | null;
+  frozenMs: number; fogMs: number; shrinkMs: number;
+  message: string; feed: string[]; streak: number; correct: number;
+}
+export interface GameInfo {
+  id: string; name: string; about: string; unit: string; group: string; teams?: "optional" | "always";
+}
+
 export interface LiveRoom {
-  game: "classic" | "orbit";
+  game: string;
   studentOrigin?: string;
   flight?: { step: number; pending: boolean; lastCorrect: boolean | null; boosted: boolean;
-    question: { text: string; options: string[] } | null };
+    question: AskedQuestion | null } | null;
+  // Set for timed games, where everyone moves at their own pace.
+  arcade: { id: string; name: string; unit: string; about: string; kind: "live" | "solo"; duration: number;
+    powerups: boolean; teams: { name: string; score: number }[] | null; rank: number | null; turn: GameTurn | null } | null;
   code: string;
   title: string;
   round: number;
@@ -366,12 +389,14 @@ export interface LiveRoom {
   deadline: number;
   serverTime: number;
   players: { id: string; nickname: string; answered: number; score: number; streak: number }[];
+  playerCount: number;
   nextCode: string | null;
   playerId?: string;
-  question: { text: string; options: string[] } | null;
+  question: AskedQuestion | null;
   answer: { choice: number; points?: number } | null;
   reveal: { answerIndex: number; counts: number[] } | null;
 }
+
 export async function roomRequest<T>(path: string, body?: object, playerToken?: string): Promise<T> {
   if (USE_MOCK) throw new Error("Live rooms require the connected backend. Start the frontend with VITE_USE_MOCK=false.");
   const response = await apiFetch("/api/rooms" + path, {
@@ -388,4 +413,12 @@ export async function startTeacherPreview(): Promise<string> {
   const response = await apiFetch("/auth/preview", { method: "POST", headers: { "X-CSRF-Token": csrf } }, true);
   if (!response.ok) throw new Error(await parseErrorMessage(response));
   return (await response.json()).accessToken;
+}
+
+// Any other endpoint under /api. A body makes it a POST unless another method is given.
+export async function api<T = void>(path: string, body?: object, method = body ? "POST" : "GET"): Promise<T> {
+  if (USE_MOCK) throw new Error("This needs the connected backend. Start the frontend with VITE_USE_MOCK=false.");
+  const response = await apiFetch("/api" + path, { method, body: body && JSON.stringify(body) });
+  if (!response.ok) throw new ApiError(response.status, await parseErrorMessage(response));
+  return response.status === 204 ? undefined as T : response.json();
 }
