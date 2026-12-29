@@ -23,7 +23,7 @@ export interface Actor { id: string; name: string; score: number; state: PlayerS
 
 export interface Ctx {
   me: Actor;
-  // Everyone this player may act against: empty when playing alone, the other team in team games.
+  // Everyone this player may act against: empty in solo and homework, the other team in team games.
   rivals: Actor[];
   // Team mates, not including the player.
   mates: Actor[];

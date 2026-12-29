@@ -17,7 +17,7 @@ export const roomsRouter = Router();
 
 interface RoundQuestion { text: string; options: string[]; answerIndex: number; audio?: string }
 export function readRoom(code: string) {
-  const row = database().prepare("SELECT * FROM rooms WHERE code = ? AND mode IN ('live', 'solo')").get(code);
+  const row = database().prepare("SELECT * FROM rooms WHERE code = ? AND mode IN ('live', 'homework', 'solo')").get(code);
   if (!row) return undefined;
   return {
     code, game: String(row.game), kind: String(row.mode), owner: String(row.owner), title: String(row.title),

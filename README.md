@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/codeclashh/codeclash/actions/workflows/ci.yml/badge.svg)](https://github.com/codeclashh/codeclash/actions/workflows/ci.yml)
 
-A party trivia game: join with a six-digit code, host a match in one of 29 games, or play solo. React + TypeScript + Vite, Node + Express + TypeScript, Redis.
+A party trivia game: join with a six-digit code, host a match in one of 29 games, set homework, or play solo. React + TypeScript + Vite, Node + Express + TypeScript, Redis.
 
 ## Run
 
@@ -100,17 +100,17 @@ A published deck can be set to **Public**. Signed-in users find it under **Disco
 
 **My decks** also has folders, copy and merge. The editor imports CSV (question, four choices, correct number) or a Quizlet export (term, tab, definition), and each question can carry an audio clip up to 1 MB. Players can have questions read aloud by their browser.
 
-### Match recap and friend challenges
+### Match recap and homework
 
 After a match, select **View match recap**, or open **My decks → Match history**. The host sees each player's choices, how often each option was picked, and how many answers were missing.
 
-Select **Challenge a friend** on a published deck and share the link from its recap. In local development the link uses your network address, so it opens on other devices. Friends enter a nickname and answer at their own pace. Refreshing the same tab resumes the attempt. Each challenge keeps a snapshot: edit and publish the source deck, then challenge again to share the updated questions. The recap shows class accuracy and can be downloaded as a spreadsheet.
+Select **Homework** on a published deck, choose a plain quiz or a timed game, set a deadline of 1 to 365 days (14 by default) and share the link from its recap. In local development the link uses your network address, so it opens on other devices. People enter a nickname and play at their own pace; in a timed game each person gets their own clock. Refreshing the same tab resumes the attempt. Each assignment keeps a snapshot of the deck. The recap shows class accuracy and can be downloaded as a spreadsheet.
 
 ### Solo play
 
 **Play solo** asks timed questions from the built-in tech set, which counts on the leaderboard. A round is ten questions, and skipping one counts as a miss. Pick one of your published decks to practise it instead; those scores stay off the leaderboard. The correct answer is shown after each question. Questions that admins add are stored in the database, and admins can delete them on the same page.
 
-Deleting a deck in **My decks** cannot be undone. Past match recaps and shared challenges keep their own copy of the questions.
+Deleting a deck in **My decks** cannot be undone. Past match recaps and homework links keep their own copy of the questions.
 
 ### Playing on a local network
 

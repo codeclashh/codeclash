@@ -1,16 +1,17 @@
 import { ArrowLeft, Check, ChevronRight, Download, History, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { roomRequest } from "../api/client";
+import { roomKey } from "../components/DeckSetup";
 import { QuestionText } from "../components/QuestionText";
 import { AnswerTiles, CopyField, LETTERS, PlayerShell, plural, usePageTitle } from "../components/ui";
 
 interface Session {
-  code: string; title: string; mode: "practice" | "live"; game: string; players: number; createdAt: number | null;
+  code: string; title: string; mode: "practice" | "live" | "homework"; game: string; players: number; createdAt: number | null;
 }
 interface Report {
-  title: string; mode: "practice" | "live"; createdAt: number | null; studentOrigin?: string;
-  quizId: string | null; timed: boolean; accuracy: number | null;
+  title: string; mode: "practice" | "live" | "homework"; createdAt: number | null; studentOrigin?: string;
+  quizId: string | null; timed: boolean; due: number; accuracy: number | null;
   questions: { text: string; options: string[]; counts: number[]; answerIndex: number; unanswered: number; attempts: number }[];
   players: { id: string; nickname: string; score: number; correct: number; attempts: number;
     answers: { question: number; choice: number | null }[] }[];
@@ -30,7 +31,7 @@ function useRoomData<T>(path: string, token?: string) {
 }
 
 const day = (time: number | null) => time ? new Date(time).toLocaleDateString([], { dateStyle: "medium" }) : "";
-const KINDS = { live: "Live match", practice: "Friend challenge" };
+const KINDS = { live: "Live match", practice: "Homework quiz", homework: "Homework game" };
 const percent = (part: number, whole: number) => whole ? Math.round(part / whole * 100) : 0;
 
 // A spreadsheet would run a cell that starts like a formula, so those are quoted as text.
@@ -64,7 +65,7 @@ export function ReportsPage() {
     {error && <p className="banner banner-error" role="alert">{error}</p>}
     {!error && !data && <p className="muted" role="status">Loading matches…</p>}
     {data?.length === 0 && <section className="card empty"><History size={40} aria-hidden="true" />
-      <h2 className="card-title">No matches yet</h2><p>Finish a match or challenge a friend to see results here.</p>
+      <h2 className="card-title">No matches yet</h2><p>Finish a match or set homework to see results here.</p>
       <Link className="btn btn-primary" to="/quizzes">My decks</Link></section>}
     {!!data?.length && <ul className="history-list">{data.map(s => <li key={s.code}><Link to={"/reports/" + s.code}>
       <strong>{s.title}</strong>
@@ -88,14 +89,15 @@ export function ReportPage() {
     {data && <>
       <header className="quiz-bar">
         <div><h1 className="page-title">{data.title}</h1>
-          <p className="page-subtitle">{[KINDS[data.mode], plural(data.players.length, "player"), day(data.createdAt)].filter(Boolean).join(" · ")}</p></div>
+          <p className="page-subtitle">{[KINDS[data.mode], plural(data.players.length, "player"), day(data.createdAt),
+            data.due ? "due " + day(data.due) : ""].filter(Boolean).join(" · ")}</p></div>
         <div className="quiz-actions">
           {data.players.length > 0 && <button type="button" className="btn btn-secondary" onClick={() => download(data)}>
             <Download size={16} aria-hidden="true" />Download spreadsheet</button>}
           {data.quizId && <Link className="btn btn-secondary" to={"/quizzes/" + data.quizId}>Edit source deck</Link>}
         </div>
       </header>
-      {data.mode !== "live" && <section className="card"><CopyField label="Challenge link" value={practiceUrl} /></section>}
+      {data.mode !== "live" && <section className="card"><CopyField label="Homework link" value={practiceUrl} /></section>}
       {!data.players.length ? <p className="muted">No attempts yet. Results appear here as people play.</p> : <>
         <section className="card quiz-stack"><h2 className="card-title">Class accuracy: {data.accuracy ?? 0}%</h2>
           <div className="table-scroll"><table className="lb-table">
@@ -130,7 +132,8 @@ export function ReportPage() {
 }
 
 interface Progress {
-  title: string; total: number; round?: number; correct?: number;
+  title: string; total: number; round?: number; correct?: number; due: number; closed: boolean;
+  game?: { name: string; about: string; minutes: number } | null;
   question?: { text: string; options: string[]; audio?: string } | null;
 }
 export function PracticePage() {
@@ -145,13 +148,17 @@ function PracticeSession({ code }: { code: string }) {
   const [name, setName] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
   const [review, setReview] = useState<{ text: string; options: string[]; choice: number; answerIndex: number }>();
   async function start() {
     setBusy(true); setProblem("");
     try {
-      const session = await roomRequest<{ token: string }>(path + "/start", { nickname: name });
+      const session = await roomRequest<{ token: string; game: boolean }>(path + "/start", { nickname: name });
       sessionStorage.setItem(key, session.token);
-      setToken(session.token);
+      if (session.game) {
+        sessionStorage.setItem(roomKey(code), session.token);
+        navigate("/rooms/" + code);
+      } else setToken(session.token);
     } catch (e) { setProblem((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -167,14 +174,23 @@ function PracticeSession({ code }: { code: string }) {
   }
   usePageTitle(data?.title || "Challenge");
   const done = !review && !!data && data.round === data.total;
+  const resume = !!token && !!data?.game;
+  useEffect(() => {
+    if (!resume) return;
+    sessionStorage.setItem(roomKey(code), token!);
+    navigate("/rooms/" + code, { replace: true });
+  }, [resume, code, token, navigate]);
   return <main className="page-main"><div className="page-container quiz-stack">
     <h1 className="page-title">{data?.title || "Challenge"}</h1>
     {(error || problem) && <p className="banner banner-error" role="alert">{error || problem}</p>}
     {!error && !data && <p className="muted" role="status">Loading the challenge…</p>}
-    {data && !token && <form className="card quiz-stack" onSubmit={e => { e.preventDefault(); void start(); }}>
-      <p>{plural(data.total, "question")}, no time limit. See how many you get right.</p>
+    {data?.closed && <p className="banner banner-warning" role="status">The deadline for this assignment has passed.</p>}
+    {data && !token && !data.closed && <form className="card quiz-stack" onSubmit={e => { e.preventDefault(); void start(); }}>
+      <p>{data.game ? data.game.name + ": " + plural(data.game.minutes, "minute") + " with " + plural(data.total, "question") + ". " + data.game.about
+        : plural(data.total, "question") + ", no time limit. See how many you get right."}</p>
+      {data.due > 0 && <p className="muted">Due {day(data.due)}.</p>}
       <label className="field">Nickname<input className="input" required autoFocus maxLength={32} autoComplete="nickname" value={name} onChange={e => setName(e.target.value)} /></label>
-      <div><button className="btn btn-primary btn-big" disabled={busy || !name.trim()}>Start challenge</button></div>
+      <div><button className="btn btn-primary btn-big" disabled={busy || !name.trim()}>Start</button></div>
     </form>}
     {review && <section className="card quiz-stack">
       <strong>Question {data?.round} of {data?.total}</strong>

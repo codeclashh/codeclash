@@ -146,13 +146,23 @@ it("keeps every game playable through many turns", async () => {
   }
 }, 200_000);
 
-it("runs a solo game on the player's own clock", async () => {
+it("runs solo games and timed homework on each player's own clock", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   const quizId = await publish();
   const solo = (await api.post("/api/rooms/solo").set("Authorization", owner()).send({ quizId, game: "vault", minutes: 1 }).expect(201)).body;
   expect((await see(solo.code, solo.token)).arcade.turn.question.text).toBe("One?");
-  later(70_000);
-  const done = await see(solo.code, solo.token);
+  const { code } = (await api.post("/api/rooms/practice").set("Authorization", owner())
+    .send({ quizId, game: "rally", minutes: 2, days: 3 }).expect(201)).body;
+  const start = () => api.post(`/api/rooms/practice/${code}/start`).send({ nickname: "Lee" });
+  const first = (await start().expect(201)).body;
+  expect(first.game).toBe(true);
+  later(130_000);
+  const done = await see(code, first.token);
   expect(done.round).toBe(done.total);
+  const second = (await start().expect(201)).body.token;
+  expect((await see(code, second)).arcade.turn.question).not.toBeNull();
+  await api.get(`/api/rooms/${code}/report`).set("Authorization", owner()).expect(200);
   await api.get(`/api/rooms/${solo.code}/report`).set("Authorization", owner()).expect(404);
+  later(4 * 86_400_000);
+  await start().expect(409);
 });

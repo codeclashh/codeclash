@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowLeft, ArrowUp, Copy, Layers, Music, Play, Plus, Sparkles, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { api, deleteQuiz, generateQuestions, roomRequest, listQuizzes, loadQuiz, mediaUrl, saveQuiz, uploadAudio, USE_MOCK } from "../api/client";
+import { api, deleteQuiz, generateQuestions, listQuizzes, loadQuiz, mediaUrl, saveQuiz, uploadAudio, USE_MOCK } from "../api/client";
 import { ChoiceFields } from "../components/ChoiceFields";
 import { DeckSetup } from "../components/DeckSetup";
 import { importQuestions } from "../importQuestions";
@@ -15,7 +15,7 @@ export function QuizLibrary() {
   usePageTitle("My decks");
   const navigate = useNavigate();
   const [rows, setRows] = useState<QuizSummary[]>();
-  const [setup, setSetup] = useState<string>();
+  const [setup, setSetup] = useState<{ id: string; kind: "host" | "homework" }>();
   const [doomed, setDoomed] = useState<string>();
   const [folder, setFolder] = useState<string>();
   const [picked, setPicked] = useState<string[]>([]);
@@ -24,12 +24,6 @@ export function QuizLibrary() {
   const [error, setError] = useState("");
   const reload = () => listQuizzes().then(setRows).catch(e => setError(message(e)));
   useEffect(() => { void reload(); }, []);
-  async function challenge(quizId: string) {
-    setBusy(true);
-    setError("");
-    try { navigate("/reports/" + (await roomRequest<{ code: string }>("/practice", { quizId })).code); }
-    catch (e) { setError(message(e)); setBusy(false); }
-  }
   async function change(work: () => Promise<unknown>) {
     setBusy(true);
     setError("");
@@ -83,10 +77,11 @@ export function QuizLibrary() {
       </div>
       <div className="quiz-actions">
         {row.status === "published" && <>
-          {!USE_MOCK && <button type="button" className="btn btn-primary" aria-expanded={setup === row.id}
-            onClick={() => { setDoomed(undefined); setSetup(row.id); }}>Host match</button>}
+          {!USE_MOCK && <button type="button" className="btn btn-primary" aria-expanded={setup?.id === row.id && setup.kind === "host"}
+            onClick={() => { setDoomed(undefined); setSetup({ id: row.id, kind: "host" }); }}>Host match</button>}
           <Link className="btn btn-secondary" to={"/play?deck=" + row.id}><Play size={16} aria-hidden="true" />Play solo</Link>
-          {!USE_MOCK && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void challenge(row.id)}>Challenge a friend</button>}</>}
+          {!USE_MOCK && <button type="button" className="btn btn-secondary" aria-expanded={setup?.id === row.id && setup.kind === "homework"}
+            onClick={() => { setDoomed(undefined); setSetup({ id: row.id, kind: "homework" }); }}>Homework</button>}</>}
         <Link className={"btn " + (row.status === "published" ? "btn-ghost" : "btn-secondary")} to={"/quizzes/" + row.id}>Edit</Link>
         {!USE_MOCK && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void change(() => api("/quizzes/" + row.id + "/copy", {}))}>
           <Copy size={16} aria-hidden="true" />Copy</button>}
@@ -103,11 +98,11 @@ export function QuizLibrary() {
         </select></label>
       </div>}
       {doomed === row.id && <section className="deck-panel" role="alert">
-        <p>Delete “{row.title}”? This can’t be undone. Past match recaps stay, and challenge links you shared keep working.</p>
+        <p>Delete “{row.title}”? This can’t be undone. Past match recaps stay, and homework links you shared keep working.</p>
         <div className="quiz-actions"><button type="button" className="btn btn-danger" disabled={busy} onClick={() => void change(() => deleteQuiz(row.id))}>Delete deck</button>
           <button type="button" className="btn btn-ghost" onClick={() => setDoomed(undefined)}>Keep it</button></div>
       </section>}
-      {setup === row.id && <DeckSetup deck={row} close={() => setSetup(undefined)} />}
+      {setup?.id === row.id && <DeckSetup key={setup.kind} deck={row} kind={setup.kind} close={() => setSetup(undefined)} />}
     </article>)}
   </div></main>;
 }

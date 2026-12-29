@@ -380,7 +380,7 @@ export interface LiveRoom {
   flight?: { step: number; pending: boolean; lastCorrect: boolean | null; boosted: boolean;
     question: AskedQuestion | null } | null;
   // Set for timed games, where everyone moves at their own pace.
-  arcade: { id: string; name: string; unit: string; about: string; kind: "live" | "solo"; duration: number;
+  arcade: { id: string; name: string; unit: string; about: string; kind: "live" | "homework" | "solo"; duration: number;
     powerups: boolean; teams: { name: string; score: number }[] | null; rank: number | null; turn: GameTurn | null } | null;
   code: string;
   title: string;

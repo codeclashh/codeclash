@@ -8,7 +8,7 @@ import { LETTERS, plural, usePageTitle } from "../components/ui";
 
 interface PublicDeck { id: string; title: string; author: string; questionCount: number; own: boolean; starter: boolean; favorite: boolean }
 interface Preview { questions: { text: string; options: string[]; answerIndex: number }[] }
-type Panel = { id: string; kind: "preview" | "host" | "report" };
+type Panel = { id: string; kind: "preview" | "host" | "homework" | "report" };
 
 export function LibraryPage() {
   usePageTitle("Discover decks");
@@ -80,12 +80,13 @@ export function LibraryPage() {
       </div>
       <div className="quiz-actions">
         <button type="button" className="btn btn-primary" onClick={() => show({ id: deck.id, kind: "host" })}>Host match</button>
+        <button type="button" className="btn btn-secondary" onClick={() => show({ id: deck.id, kind: "homework" })}>Homework</button>
         <button type="button" className="btn btn-secondary" onClick={() => navigate("/play?deck=" + deck.id)}>Play solo</button>
         <button type="button" className="btn btn-ghost" aria-expanded={panel?.id === deck.id && panel.kind === "preview"} onClick={() => show({ id: deck.id, kind: "preview" })}>Preview</button>
         <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void copy(deck.id)}><Copy size={16} aria-hidden="true" />Copy to my decks</button>
         {!deck.own && !deck.starter && <button type="button" className="btn btn-ghost" onClick={() => show({ id: deck.id, kind: "report" })}><Flag size={16} aria-hidden="true" />Report</button>}
       </div>
-      {panel?.id === deck.id && panel.kind === "host" && <DeckSetup deck={deck} close={() => setPanel(undefined)} />}
+      {panel?.id === deck.id && (panel.kind === "host" || panel.kind === "homework") && <DeckSetup key={panel.kind} deck={deck} kind={panel.kind} close={() => setPanel(undefined)} />}
       {panel?.id === deck.id && panel.kind === "preview" && <div className="deck-panel">
         {!preview ? <p className="muted" role="status">Loading questions…</p> : <ol className="answer-list">{preview.questions.map((q, i) => <li key={i}>
           <strong>{i + 1}. {q.text}</strong>
