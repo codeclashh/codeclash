@@ -3,7 +3,7 @@ import { redis, LEADERBOARD_KEY } from "./redis";
 const NAMES_KEY = "leaderboard:names";
 const TOP = 10;
 
-export interface LeaderboardRow { rank: number; name: string; score: number; you: boolean }
+export interface LeaderboardRow { rank: number; account: string; name: string; score: number; you: boolean }
 
 // Scores belong to accounts, so two players with the same display name never share a row.
 export async function addScore(account: string, name: string, points: number): Promise<void> {
@@ -28,5 +28,5 @@ export async function readLeaderboard(account: string): Promise<LeaderboardRow[]
   }
   if (!rows.length) return [];
   const names = await redis.hmget(NAMES_KEY, ...rows.map(row => row.member));
-  return rows.map(({ rank, member, score }, i) => ({ rank, name: names[i] ?? member, score, you: member === account }));
+  return rows.map(({ rank, member, score }, i) => ({ rank, account: member, name: names[i] ?? member, score, you: member === account }));
 }

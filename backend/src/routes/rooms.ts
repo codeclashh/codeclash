@@ -6,18 +6,24 @@ import { database } from "../database";
 import { verifyAccessToken } from "../auth/jwt";
 import { requireAuth } from "../middleware";
 import { playerOrigin } from "../playerOrigin";
+import { playableQuiz } from "../quizAccess";
+import { shortCache } from "../shortCache";
+import { avatarFor, earn } from "../wallet";
 import { computeScore, QUESTION_WINDOW_MS } from "./answer";
 import { recordMatchScores, streaks } from "./compete";
+import { answerQuestion, chooseMove, finishIfDue, GameError, gameView, seat, startMatch, type GameRoom } from "../game/engine";
+import { modeById, MODES } from "../game/modes";
 
 export const roomsRouter = Router();
 
-interface RoundQuestion { text: string; options: string[]; answerIndex: number }
-function readRoom(code: string) {
-  const row = database().prepare("SELECT * FROM rooms WHERE code = ? AND mode = 'live'").get(code);
+interface RoundQuestion { text: string; options: string[]; answerIndex: number; audio?: string }
+export function readRoom(code: string) {
+  const row = database().prepare("SELECT * FROM rooms WHERE code = ? AND mode IN ('live', 'homework', 'solo')").get(code);
   if (!row) return undefined;
   return {
-    code, game: String(row.game), owner: String(row.owner), title: String(row.title), round: Number(row.round),
-    nextCode: row.next_code ? String(row.next_code) : null,
+    code, game: String(row.game), kind: String(row.mode), owner: String(row.owner), title: String(row.title),
+    round: Number(row.round), nextCode: row.next_code ? String(row.next_code) : null, duration: Number(row.duration),
+    settings: JSON.parse(String(row.settings)) as GameRoom["settings"],
     deadline: Number(row.deadline), questions: JSON.parse(String(row.questions)) as RoundQuestion[],
   };
 }
@@ -43,54 +49,97 @@ function freeNickname(code: string, wanted: string) {
 }
 
 function view(room: Room, player?: string) {
+  if (modeById(room.game)) return gameView(finishIfDue(room) ? readRoom(room.code)! : room, player);
   const q = room.game === "classic" ? room.questions[room.round] : undefined;
   const now = Date.now();
   const reveal = q ? revealRound(room, q, now) : null;
   // While a question is open its points stay secret, or the scoreboard gives the answer away.
   const hidden = q && !reveal ? room.round : -1;
-  const players = database().prepare(`SELECT p.id, p.nickname, COUNT(a.round) AS answered,
-    COALESCE(SUM(CASE WHEN a.round = ? THEN 0 ELSE a.points END), 0) AS score
-    FROM room_players p LEFT JOIN room_answers a ON a.player = p.id
-    WHERE p.code = ? GROUP BY p.id ORDER BY score DESC, p.rowid`).all(hidden, room.code);
-  const lastClosed = room.game !== "classic" ? -1 : hidden < 0 ? Math.min(room.round, room.questions.length - 1) : room.round - 1;
-  const streak = streaks(room.code, lastClosed);
+  const scoreboard = () => {
+    const rows = database().prepare(`SELECT p.id, p.nickname, p.avatar, COUNT(a.round) AS answered,
+      COALESCE(SUM(CASE WHEN a.round = ? THEN 0 ELSE a.points END), 0) AS score
+      FROM room_players p LEFT JOIN room_answers a ON a.player = p.id
+      WHERE p.code = ? GROUP BY p.id ORDER BY score DESC, p.rowid`).all(hidden, room.code);
+    const lastClosed = room.game !== "classic" ? -1 : hidden < 0 ? Math.min(room.round, room.questions.length - 1) : room.round - 1;
+    const streak = streaks(room.code, lastClosed);
+    return rows.map(p => ({ ...p, avatar: p.avatar ? JSON.parse(String(p.avatar)) : null, streak: streak(String(p.id)) }));
+  };
+  // The host sees every change at once. Players share a scoreboard that is at most half a second old.
+  const players = player ? shortCache(`room:${room.code}:${room.round}:${hidden}`, scoreboard) : scoreboard();
   const answer = player && database().prepare("SELECT choice, points FROM room_answers WHERE player = ? AND round = ?")
     .get(player, room.round);
   return {
     game: room.game,
     flight: room.game === "orbit" && player && room.round === 0 ? flight(room, player) : null,
+    arcade: null, playerCount: players.length,
     code: room.code, title: room.title, round: room.round, total: room.questions.length,
     deadline: room.deadline, serverTime: now, playerId: player, reveal, nextCode: room.nextCode,
-    players: players.map(p => ({ ...p, streak: streak(String(p.id)) })),
+    players,
     answer: answer ? (hidden < 0 ? answer : { choice: answer.choice }) : null,
-    question: q ? { text: q.text, options: q.options } : null,
+    question: q ? { text: q.text, options: q.options, audio: q.audio } : null,
   };
 }
 
 // Runs insert with random six-digit codes until one is free.
-function openLobby(insert: (code: string) => number | bigint) {
+export function openLobby(insert: (code: string) => number | bigint) {
   for (let attempt = 0; attempt < 10; attempt++) {
     const code = String(randomInt(100000, 1000000));
     if (insert(code)) return code;
   }
 }
 
+roomsRouter.get("/games", requireAuth, (_req, res) => {
+  res.json(MODES.map(({ id, name, about, unit, group, teams }) => ({ id, name, about, unit, group, teams })));
+});
+
 roomsRouter.post("/rooms", requireAuth, (req, res) => {
   if (typeof req.body?.quizId !== "string") { res.status(400).json({ error: "Choose a deck." }); return; }
-  const quiz = database().prepare("SELECT title, questions FROM quizzes WHERE id = ? AND owner = ? AND status = 'published'")
-    .get(req.body.quizId, req.user!.sub);
-  if (!quiz) { res.status(404).json({ error: "Choose one of your published decks." }); return; }
+  const quiz = playableQuiz(req.body.quizId, req.user!.sub);
+  if (!quiz) { res.status(404).json({ error: "Choose a published deck." }); return; }
   const game = req.body.game ?? "classic";
   const all: RoundQuestion[] = JSON.parse(String(quiz.questions));
   const length = req.body.length ?? all.length;
-  if (!["classic", "orbit"].includes(game) || !Number.isInteger(length) || length < 1 || length > all.length) {
-    res.status(400).json({ error: "Choose a valid game and mission length." }); return;
+  if (!(["classic", "orbit"].includes(game) || modeById(game)) || !Number.isInteger(length) || length < 1 || length > all.length) {
+    res.status(400).json({ error: "Choose a valid game and number of questions." }); return;
   }
-  const insert = database().prepare("INSERT INTO rooms(code, owner, title, questions, quiz_id, game, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(code) DO NOTHING");
-  const code = openLobby(code => insert.run(code, req.user!.sub, quiz.title,
-    JSON.stringify(all.slice(0, length)), req.body.quizId, game, Date.now()).changes);
+  const minutes = req.body.minutes ?? 5;
+  if (modeById(game) && (!Number.isInteger(minutes) || minutes < 1 || minutes > 60)) {
+    res.status(400).json({ error: "Choose a match time from 1 to 60 minutes." }); return;
+  }
+  const settings = JSON.stringify({ powerups: req.body.powerups !== false, teams: req.body.teams === true });
+  const insert = database().prepare(`INSERT INTO rooms(code, owner, title, questions, quiz_id, game, created_at, duration, settings)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(code) DO NOTHING`);
+  const code = openLobby(code => insert.run(code, req.user!.sub, quiz.title, JSON.stringify(all.slice(0, length)),
+    req.body.quizId, game, Date.now(), modeById(game) ? minutes * 60 : 0, settings).changes);
   if (!code) { res.status(503).json({ error: "Could not open a lobby. Try again." }); return; }
   res.status(201).json({ code });
+});
+
+// Any game can be played alone: a private match that starts at once.
+roomsRouter.post("/rooms/solo", requireAuth, (req, res) => {
+  const quiz = playableQuiz(req.body?.quizId, req.user!.sub);
+  if (!quiz) { res.status(404).json({ error: "Choose a published deck." }); return; }
+  const { game, minutes = 5 } = req.body;
+  if (!modeById(game) || !Number.isInteger(minutes) || minutes < 1 || minutes > 60) {
+    res.status(400).json({ error: "Choose a game and a time from 1 to 60 minutes." }); return;
+  }
+  const db = database();
+  // Only the latest solo run is kept.
+  const old = "SELECT code FROM rooms WHERE owner = ? AND mode = 'solo'";
+  db.prepare(`DELETE FROM room_answers WHERE player IN (SELECT id FROM room_players WHERE code IN (${old}))`).run(req.user!.sub);
+  db.prepare(`DELETE FROM room_players WHERE code IN (${old})`).run(req.user!.sub);
+  db.prepare("DELETE FROM rooms WHERE owner = ? AND mode = 'solo'").run(req.user!.sub);
+  const code = randomUUID();
+  const token = randomUUID();
+  const player = randomUUID();
+  const ends = Date.now() + minutes * 60_000;
+  db.prepare(`INSERT INTO rooms(code, quiz_id, owner, title, questions, mode, game, round, duration, created_at)
+    VALUES (?, ?, ?, ?, ?, 'solo', ?, 0, ?, ?)`).run(code, req.body.quizId, req.user!.sub, quiz.title, quiz.questions,
+    game, minutes * 60, Date.now());
+  db.prepare("INSERT INTO room_players(id, code, nickname, token, avatar) VALUES (?, ?, ?, ?, ?)")
+    .run(player, code, req.user!.name.slice(0, 32), token, JSON.stringify(avatarFor(req.user!.sub, 0)));
+  seat(readRoom(code)!, player, 0, ends);
+  res.status(201).json({ code, token });
 });
 
 roomsRouter.post("/rooms/:code/join", floodLimit, guessLimit, (req, res) => {
@@ -109,9 +158,10 @@ roomsRouter.post("/rooms/:code/join", floodLimit, guessLimit, (req, res) => {
   const token = randomUUID();
   const seated = database().prepare("SELECT COUNT(*) AS total FROM room_players WHERE code = ?").get(code)!;
   if (Number(seated.total) >= MAX_PLAYERS) { res.status(409).json({ error: "This lobby is full." }); return; }
-  const result = database().prepare(`INSERT INTO room_players (id, code, nickname, token, account, account_name)
-    SELECT ?, code, ?, ?, ?, ? FROM rooms WHERE code = ? AND round = -1 AND mode = 'live'`)
-    .run(randomUUID(), freeNickname(code, nickname.trim()), token, account?.sub ?? null, account?.name ?? null, code);
+  const avatar = JSON.stringify(avatarFor(account?.sub ?? null, Number(seated.total)));
+  const result = database().prepare(`INSERT INTO room_players (id, code, nickname, token, account, account_name, avatar)
+    SELECT ?, code, ?, ?, ?, ?, ? FROM rooms WHERE code = ? AND round = -1 AND mode = 'live'`)
+    .run(randomUUID(), freeNickname(code, nickname.trim()), token, account?.sub ?? null, account?.name ?? null, avatar, code);
   if (!result.changes) {
     const room = readRoom(code);
     res.status(404).json({ error: room ? "This lobby has closed. Ask the host for a new game code." : "Match not found. Check the six digits on the host’s screen." });
@@ -136,6 +186,12 @@ roomsRouter.post("/rooms/:code/advance", requireAuth, (req, res) => {
   if (req.body?.round !== room.round || room.round >= room.questions.length) {
     res.status(409).json({ error: "The match has already moved on." }); return;
   }
+  if (modeById(room.game)) {
+    // A timed match only needs a start button and an early finish.
+    if (room.round < 0 ? !startMatch(room) : !database().prepare("UPDATE rooms SET deadline = ? WHERE code = ? AND round = 0")
+      .run(Date.now(), room.code).changes) { res.status(409).json({ error: "The match has already moved on." }); return; }
+    res.json(view(readRoom(room.code)!)); return;
+  }
   const round = room.game === "orbit" && room.round === 0 ? room.questions.length : room.round + 1;
   const deadline = room.game === "classic" && round < room.questions.length ? Date.now() + QUESTION_WINDOW_MS : 0;
   const update = database().prepare("UPDATE rooms SET round = ?, deadline = ? WHERE code = ? AND round = ?")
@@ -143,6 +199,11 @@ roomsRouter.post("/rooms/:code/advance", requireAuth, (req, res) => {
   if (!update.changes) { res.status(409).json({ error: "The match has already moved on." }); return; }
   // The guarded update above succeeds once, so a match is recorded once.
   if (room.game === "classic" && round >= room.questions.length) recordMatchScores(room.code, room.owner);
+  // Stars are not leaderboard points, but finishing a mission still earns tokens.
+  if (room.game === "orbit" && round >= room.questions.length) {
+    for (const p of database().prepare("SELECT DISTINCT account FROM room_players WHERE code = ? AND account IS NOT NULL AND account != ?")
+      .all(room.code, room.owner)) earn(String(p.account), 10);
+  }
   res.json(view({ ...room, round, deadline }));
 });
 
@@ -152,8 +213,8 @@ roomsRouter.post("/rooms/:code/rematch", requireAuth, (req, res) => {
   if (room.round < room.questions.length) { res.status(409).json({ error: "Finish the match first." }); return; }
   if (room.nextCode) { res.json({ code: room.nextCode }); return; }
   const db = database();
-  const copy = db.prepare(`INSERT INTO rooms(code, owner, title, questions, quiz_id, game, created_at)
-    SELECT ?, owner, title, questions, quiz_id, game, ? FROM rooms WHERE code = ? ON CONFLICT(code) DO NOTHING`);
+  const copy = db.prepare(`INSERT INTO rooms(code, owner, title, questions, quiz_id, game, created_at, duration, settings)
+    SELECT ?, owner, title, questions, quiz_id, game, ?, duration, settings FROM rooms WHERE code = ? ON CONFLICT(code) DO NOTHING`);
   const code = openLobby(code => copy.run(code, Date.now(), room.code).changes);
   if (!code) { res.status(503).json({ error: "Could not open a lobby. Try again." }); return; }
   db.prepare("UPDATE rooms SET next_code = ? WHERE code = ?").run(code, room.code);
@@ -182,6 +243,25 @@ roomsRouter.get("/rooms/:code/player", (req, res) => {
   const session = participant(req, res);
   if (session) res.json(view(session.room, session.player));
 });
+// Game rule refusals are the player's to read; anything else is a real failure.
+function play(res: Response, move: () => void) {
+  try { move(); return true; }
+  catch (e) {
+    if (!(e instanceof GameError)) throw e;
+    res.status(409).json({ error: e.message });
+    return false;
+  }
+}
+
+roomsRouter.post("/rooms/:code/pick", (req, res) => {
+  const session = participant(req, res);
+  if (!session) return;
+  const { room, player } = session;
+  if (!modeById(room.game)) { res.status(409).json({ error: "This move is unavailable." }); return; }
+  const { round, option, target } = req.body ?? {};
+  if (play(res, () => chooseMove(room, player, round, option, target))) res.json(view(readRoom(room.code)!, player));
+});
+
 roomsRouter.post("/rooms/:code/answer", (req, res) => {
   const session = participant(req, res);
   if (!session) return;
@@ -189,6 +269,10 @@ roomsRouter.post("/rooms/:code/answer", (req, res) => {
   const { round, choice } = req.body ?? {};
   if (!Number.isInteger(choice) || choice < 0 || choice > 3) {
     res.status(400).json({ error: "Choose one of the four answers." }); return;
+  }
+  if (modeById(room.game)) {
+    if (play(res, () => answerQuestion(room, player, round, choice))) res.json(view(readRoom(room.code)!, player));
+    return;
   }
   if (room.game === "orbit") {
     if (!orbitMove(room, player, round, choice)) { res.status(409).json({ error: "Your mission has advanced. Check the current move." }); return; }
@@ -226,8 +310,8 @@ roomsRouter.post("/rooms/:code/rematch/join", (req, res) => {
   if (!nextCode) { res.status(409).json({ error: "The host has not started a rematch." }); return; }
   const db = database();
   const seat = () => db.prepare("SELECT token FROM room_players WHERE code = ? AND previous = ?").get(nextCode, session.player);
-  db.prepare(`INSERT INTO room_players (id, code, nickname, token, account, account_name, previous)
-    SELECT ?, r.code, p.nickname, ?, p.account, p.account_name, p.id FROM room_players p JOIN rooms r ON r.code = ?
+  db.prepare(`INSERT INTO room_players (id, code, nickname, token, account, account_name, previous, avatar)
+    SELECT ?, r.code, p.nickname, ?, p.account, p.account_name, p.id, p.avatar FROM room_players p JOIN rooms r ON r.code = ?
     WHERE p.id = ? AND r.round = -1 ON CONFLICT(code, previous) DO NOTHING`)
     .run(randomUUID(), randomUUID(), nextCode, session.player);
   const found = seat();

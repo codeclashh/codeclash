@@ -18,7 +18,7 @@ it("keeps independent practice attempts and reports scoped to their quiz snapsho
   const { code } = (await assign(owner).expect(201)).body;
   const path = "/api/rooms/practice/" + code;
   const report = "/api/rooms/" + code + "/report";
-  await api.get(path).expect(200, { title: "Lesson", total: 2 });
+  expect((await api.get(path).expect(200)).body).toMatchObject({ title: "Lesson", total: 2, closed: false, game: null });
   await api.get(report).expect(401);
   await api.get(report).set("Authorization", other).expect(404);
   await api.post("/api/rooms/" + code + "/join").send({ nickname: "Sam" }).expect(404);
@@ -37,11 +37,12 @@ it("keeps independent practice attempts and reports scoped to their quiz snapsho
   const revised = { ...quiz, title: "Revised", revision: 1, questions: [quiz.questions[1]] };
   await api.put("/api/quizzes/" + input.quizId).set("Authorization", owner).send(revised).expect(200);
   const again = await assign(owner).expect(201);
-  await api.get("/api/rooms/practice/" + again.body.code).expect(200, { title: "Revised", total: 1 });
+  expect((await api.get("/api/rooms/practice/" + again.body.code).expect(200)).body).toMatchObject({ title: "Revised", total: 1 });
   const result = (await api.get(report).set("Authorization", owner).expect(200)).body;
   expect(result.title).toBe("Lesson");
   expect(result.questions[0]).toMatchObject({ counts: [1, 0, 1, 0], unanswered: 0 });
   expect(result.questions[1]).toMatchObject({ counts: [1, 0, 0, 0], unanswered: 1 });
-  expect(result.players.map((p: { choices: unknown }) => p.choices)).toEqual([[2, 0], [0, null]]);
+  expect(result.players.map((p: { answers: { choice: number | null }[] }) => p.answers.map(a => a.choice))).toEqual([[2, 0], [0, null]]);
+  expect(result.accuracy).toBe(50);
   await api.get("/api/rooms/reports").set("Authorization", other).expect(200, []);
 });

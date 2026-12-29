@@ -14,7 +14,7 @@ it("lets a crowd join, caps the lobby and slows down code guessing", async () =>
   const join = (room: string) => api.post("/api/rooms/" + room + "/join").send({ nickname: "Sam" });
   for (let i = 0; i < 30; i++) await join(code).expect(201);
   const seat = database().prepare("INSERT INTO room_players(id, code, nickname, token) VALUES (?, ?, 'x', ?)");
-  for (let i = 30; i < 100; i++) seat.run("p" + i, code, "t" + i);
+  for (let i = 30; i < 300; i++) seat.run("p" + i, code, "t" + i);
   await join(code).expect(409);
   for (let i = 0; i < 19; i++) await join("000000").expect(404);
   await join("000000").expect(429);

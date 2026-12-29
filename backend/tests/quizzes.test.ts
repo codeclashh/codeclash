@@ -37,7 +37,7 @@ it("saves ordered drafts privately, validates edits, and rejects stale updates",
   const loaded = await api.get(url).set("Authorization", user).expect(200);
   expect(loaded.body).toMatchObject({ ...edits, status: "draft", revision: 2 });
   const library = await api.get(path).set("Authorization", user).expect(200);
-  expect(library.body).toContainEqual({ id: created.body.id, title: draft.title, status: "draft", questionCount: 3 });
+  expect(library.body).toContainEqual({ id: created.body.id, title: draft.title, status: "draft", questionCount: 3, visibility: "private", folder: "", hidden: 0 });
   const legacyDraft = await api.get(path + "/legacy").set("Authorization", user).expect(200);
   expect(legacyDraft.body).toMatchObject({ title: "Existing lesson", revision: 3, status: "draft" });
 });

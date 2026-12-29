@@ -4,8 +4,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, roomRequest, type LiveRoom } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { clock, GameStage, Standings } from "../components/GameStage";
 import { OrbitBoard } from "../components/OrbitBoard";
 import { Podium } from "../components/Podium";
+import { QuestionText } from "../components/QuestionText";
+import { PlayerName } from "../components/Spark";
 import { AnswerTiles, LETTERS, PlayerShell, plural, usePageTitle } from "../components/ui";
 
 const ROUND_MS = 15_000;
@@ -75,16 +78,17 @@ export function LiveRoomPage({ host }: { host: boolean }) {
   return host ? screen : <PlayerShell>{screen}</PlayerShell>;
 }
 
-// Milliseconds left in the question, counted locally between polls.
+// Time since the last poll and time left, counted locally between polls.
 function useCountdown(room?: LiveRoom & { receivedAt: number }) {
   const [now, setNow] = useState(Date.now());
-  const running = !!room?.question && !room.reveal;
+  const running = !!room && ((!!room.question && !room.reveal) || (!!room.arcade && room.round >= 0 && room.round < room.total));
   useEffect(() => {
     if (!running) return;
     const id = window.setInterval(() => setNow(Date.now()), 200);
     return () => window.clearInterval(id);
   }, [running]);
-  return room ? Math.max(0, room.deadline - room.serverTime - Math.max(0, now - room.receivedAt)) : 0;
+  const elapsed = room ? Math.max(0, now - room.receivedAt) : 0;
+  return { elapsed, remaining: room ? Math.max(0, room.deadline - room.serverTime - elapsed) : 0 };
 }
 
 function RoomScreen({ code, host }: { code: string; host: boolean }) {
@@ -97,7 +101,7 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
   const path = "/" + code;
   const navigate = useNavigate();
   const joinPath = "/join?code=" + encodeURIComponent(code);
-  const remaining = useCountdown(room);
+  const { elapsed, remaining } = useCountdown(room);
   usePageTitle(room?.title || "Match " + code);
   function apply(next: LiveRoom) {
     setRoom(old => old && (old.round > next.round || old.serverTime > next.serverTime) ? old
@@ -114,8 +118,12 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
         if (!active) return;
         apply(next);
         setPollError("");
+        // Big matches poll a little less often, and a locked question is fetched as soon as it opens.
+        delay = Math.max(800, next.playerCount * 8);
+        const opensIn = next.arcade?.turn?.opensIn;
+        if (opensIn) delay = Math.min(delay, opensIn + 60);
         if (next.round >= next.total) {
-          if (host || next.nextCode) return;
+          if (host || next.nextCode || (next.arcade && next.arcade.kind !== "live")) return;
           delay = 2000;
         }
       } catch (e) {
@@ -141,11 +149,18 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
     setError("");
     try {
       const maneuver = typeof choice === "string";
-      const round = host ? room.round : room.flight?.step ?? room.round;
+      const round = host ? room.round : room.arcade?.turn?.n ?? room.flight?.step ?? room.round;
       const next = await roomRequest<LiveRoom>(path + (host ? "/advance" : maneuver ? "/maneuver" : "/answer"),
         maneuver ? { round, maneuver: choice } : { round, choice }, token);
       apply(next);
     } catch (e) { setError(message(e)); }
+    finally { setBusy(false); }
+  }
+  async function move(option: string, target?: string) {
+    setBusy(true);
+    setError("");
+    try { apply(await roomRequest<LiveRoom>(path + "/pick", { round: room!.arcade!.turn!.n, option, target }, token)); }
+    catch (e) { setError(message(e)); }
     finally { setBusy(false); }
   }
   async function kick(playerId: string) {
@@ -178,28 +193,41 @@ function RoomScreen({ code, host }: { code: string; host: boolean }) {
   const problem = error || pollError;
   const lobby = !!room && room.round < 0;
   const finished = !!room && room.round >= room.total;
+  const arcade = room?.arcade;
+  const own = !!arcade && arcade.kind !== "live";
   return <main className="page-main"><div className={"page-container quiz-stack" + (host ? " host-stage" : "")}>
     <header className="quiz-bar">
       <h1 className="page-title">{room?.title || "Match"}</h1>
-      {room && !lobby && !finished && <span className="chip mono">Code {code}</span>}
+      {room && !lobby && !finished && code.length === 6 && <span className="chip mono">Code {code}</span>}
+      {room && !finished && arcade?.kind === "solo" && <Link className="btn btn-ghost" to="/quizzes">Leave game</Link>}
     </header>
     {problem && <p className="banner banner-error" role="alert">{problem}</p>}
     {!room ? !pollError && <p className="muted" role="status">Connecting…</p>
       : finished ? <>
         <Podium room={room} />
         <div className="quiz-actions">
-          {(host || room.nextCode) && <button type="button" className="btn btn-primary btn-big" disabled={busy} onClick={() => void rematch()}>
+          {!own && (host || room.nextCode) && <button type="button" className="btn btn-primary btn-big" disabled={busy} onClick={() => void rematch()}>
             {host ? "Rematch" : "Join the rematch"}</button>}
           {host && <Link className="btn btn-secondary" to={"/reports/" + code}>View match recap</Link>}
-          <Link className="btn btn-secondary" to={host ? "/quizzes" : "/join"}>{host ? "My decks" : "Join another match"}</Link>
+          {own ? <Link className="btn btn-primary" to={arcade.kind === "solo" ? "/quizzes" : "/"}>{arcade.kind === "solo" ? "My decks" : "Done"}</Link>
+            : <Link className="btn btn-secondary" to={host ? "/quizzes" : "/join"}>{host ? "My decks" : "Join another match"}</Link>}
         </div>
-        {!host && !room.nextCode && <p className="muted" role="status">If the host starts a rematch, the button to join appears here.</p>}
+        {!own && !host && !room.nextCode && <p className="muted" role="status">If the host starts a rematch, the button to join appears here.</p>}
       </> : lobby ? <>
         {host ? <HostLobby room={room} link={(room.studentOrigin || window.location.origin) + joinPath} busy={busy} start={() => void act()} />
           : <section className="card waiting"><span className="pulse" aria-hidden="true" />
             <div><h2 className="card-title">You’re in!</h2><p>Waiting for the host to start. Keep this page open.</p></div></section>}
         {room.game === "orbit" && <OrbitBoard room={room} busy={busy} move={v => void act(v)} />}
         <PlayerList room={room} kick={host ? id => void kick(id) : undefined} />
+      </> : arcade ? host ? <>
+        <section className="card host-clock"><span className="muted">{arcade.name} · time left</span>
+          <strong className="mono" role="timer">{clock(remaining)}</strong>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void act()}>End match now</button></section>
+        <Standings room={room} />
+      </> : <>
+        <GameStage room={room} elapsed={elapsed} remaining={remaining} busy={busy}
+          answer={i => void act(i)} pick={(option, target) => void move(option, target)} />
+        {arcade.kind !== "solo" && <Standings room={room} />}
       </> : <>
         {room.game === "orbit" ? <OrbitBoard room={room} busy={busy} move={v => void act(v)} />
           : <Round room={room} remaining={remaining} busy={busy} pick={host ? undefined : i => void act(i)} />}
@@ -217,7 +245,8 @@ function HostLobby({ room, link, busy, start }: { room: LiveRoom; link: string; 
       <a className="text-link" href={link} target="_blank" rel="noreferrer">{link}</a>
       <button type="button" className="btn btn-primary btn-big" disabled={busy || !room.players.length} onClick={start}>
         {room.players.length ? "Start match" : "Waiting for players…"}</button>
-      <small>{room.game === "orbit" ? "Orbit Relay" : "Classic"} · {plural(room.total, "question")}</small>
+      <small>{room.arcade ? room.arcade.name + " · " + room.arcade.duration / 60 + " minutes" : room.game === "orbit" ? "Orbit Relay" : "Classic"} · {plural(room.total, "question")}</small>
+      {room.arcade && <small>{room.arcade.about}</small>}
     </div>
     <div className="lobby-qr"><QRCodeSVG value={link} size={220} marginSize={3} title="Scan to join the match" /></div>
   </section>;
@@ -228,7 +257,7 @@ function PlayerList({ room, kick }: { room: LiveRoom; kick?: (id: string) => voi
     <h2 className="card-title with-icon"><Users size={22} aria-hidden="true" />{plural(room.players.length, "player")} in the lobby</h2>
     {!room.players.length && <p className="muted">Names appear here as people join.</p>}
     <ul className="player-chips">{room.players.map(p => <li key={p.id} className={p.id === room.playerId ? "is-you" : undefined}>
-      {p.nickname}{p.id === room.playerId && " (you)"}
+      <PlayerName name={p.id === room.playerId ? p.nickname + " (you)" : p.nickname} avatar={p.avatar} />
       {kick && <button type="button" aria-label={"Remove " + p.nickname} title={"Remove " + p.nickname} onClick={() => kick(p.id)}><X size={16} aria-hidden="true" /></button>}
     </li>)}</ul>
   </section>;
@@ -246,7 +275,7 @@ function Round({ room, remaining, busy, pick }: { room: LiveRoom; remaining: num
       <span className="timer-text mono" role="timer">{reveal ? (seconds ? "Everyone answered" : "Time is up") : seconds ? plural(seconds, "second") + " left" : "Time is up"}</span></div>
     <div className={"time-bar" + (seconds <= 5 ? " is-low" : "")} aria-hidden="true">
       <span style={{ transform: `scaleX(${reveal ? 0 : Math.min(1, remaining / ROUND_MS)})` }} /></div>
-    <h2 className="question-text">{question.text}</h2>
+    <QuestionText text={question.text} options={question.options} audio={question.audio} />
     <AnswerTiles options={question.options} picked={answer?.choice} answerIndex={reveal?.answerIndex} counts={reveal?.counts}
       disabled={busy || !!answer || !seconds} onPick={pick} />
     {!pick && !reveal && <p className="muted">{answered} of {room.players.length} answered</p>}
@@ -273,7 +302,7 @@ const Streak = ({ count }: { count: number }) =>
 function Scoreboard({ room }: { room: LiveRoom }) {
   return <section className="card quiz-stack"><h2 className="card-title">Scoreboard</h2>
     <ol className="score-list">{room.players.map(p => <li key={p.id} className={p.id === room.playerId ? "is-you" : undefined}>
-      <span className="score-name">{p.nickname}{p.id === room.playerId && " (you)"}</span>
+      <span className="score-name"><PlayerName name={p.id === room.playerId ? p.nickname + " (you)" : p.nickname} avatar={p.avatar} /></span>
       {p.streak > 1 && <Streak count={p.streak} />}
       <b className="mono">{p.score.toLocaleString()}</b>
     </li>)}</ol>

@@ -13,6 +13,7 @@ export interface Question {
   category?: string;
   text: string;
   options: [string, string, string, string] | string[];
+  audio?: string;
   deadline: number;
   serverTime?: number;
 }
@@ -28,6 +29,7 @@ export interface LeaderboardEntry {
   you: boolean;
   name: string;
   score: number;
+  avatar?: { look: string; title: string; banner: string } | null;
 }
 
 export interface CacheStats {
@@ -38,6 +40,7 @@ export interface CacheStats {
 export type CacheStatus = "HIT" | "MISS" | null;
 
 export interface NewQuestionPayload {
+  audio?: string;
   explanation?: string;
   excerpt?: string;
   category?: string;
@@ -53,6 +56,9 @@ export interface CreatedQuestion extends NewQuestionPayload {
 
 export interface QuizDraft {
   status?: "draft" | "published";
+  visibility?: "private" | "public";
+  folder?: string;
+  hidden?: number;
   title: string;
   questions: NewQuestionPayload[];
 }
@@ -66,4 +72,7 @@ export interface QuizSummary {
   title: string;
   questionCount: number;
   status: "draft" | "published";
+  visibility?: "private" | "public";
+  folder?: string;
+  hidden?: number;
 }

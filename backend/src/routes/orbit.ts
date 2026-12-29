@@ -1,6 +1,6 @@
 import { database } from "../database";
 
-export interface OrbitQuestion { text: string; options: string[]; answerIndex: number }
+export interface OrbitQuestion { text: string; options: string[]; answerIndex: number; audio?: string }
 export interface OrbitRoom {
   code: string; round: number; questions: OrbitQuestion[];
 }
@@ -18,7 +18,7 @@ export function flight(room: OrbitRoom, player: string) {
   return {
     step, pending, lastCorrect: last ? !!lastCorrect : null,
     boosted: last?.maneuver === "charge",
-    question: question && !pending ? { text: question.text, options: question.options } : null,
+    question: question && !pending ? { text: question.text, options: question.options, audio: question.audio } : null,
   };
 }
 

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchLeaderboard } from "../api/client";
 import { getInitials, usePageTitle } from "../components/ui";
+import { Spark } from "../components/Spark";
 import type { LeaderboardEntry } from "../types";
 
 export function LeaderboardPage() {
@@ -30,7 +31,7 @@ export function LeaderboardPage() {
     <header className="quiz-bar">
       <div>
         <h1 className="page-title">Top players</h1>
-        <p className="page-subtitle">Points from solo play and Classic matches.
+        <p className="page-subtitle">Points from solo play, Classic matches and first tries in timed games.
           {updatedAt && " Updated at " + updatedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "."}</p>
       </div>
       <button type="button" className="btn btn-secondary" disabled={loading} onClick={() => void load()}>
@@ -44,12 +45,12 @@ export function LeaderboardPage() {
     </section>}
     {!!entries?.length && <div className="table-card"><table className="lb-table">
       <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col" className="score-cell">Score</th></tr></thead>
-      <tbody>{entries.map(({ rank, name, score, you }, i) =>
+      <tbody>{entries.map(({ rank, name, score, you, avatar }, i) =>
         <tr key={rank + name + i} className={(you ? "is-you" : "") + (rank > 10 ? " is-below" : "")}>
           <td><span className={"rank-badge" + (rank <= 3 ? " rank-" + rank : "")}>{rank}</span></td>
           <td><div className="player-cell">
-            <span className="avatar" aria-hidden="true">{getInitials(name)}</span>
-            <span className="player-name">{name}</span>{you && <span className="chip chip-accent">You</span>}
+            {avatar ? <Spark look={avatar.look} size={32} /> : <span className="avatar" aria-hidden="true">{getInitials(name)}</span>}
+            <span className="player-name">{name}{avatar?.title && <small className="player-title">{avatar.title}</small>}</span>{you && <span className="chip chip-accent">You</span>}
           </div></td>
           <td className="score-cell mono">{score.toLocaleString()}</td>
         </tr>)}</tbody>
